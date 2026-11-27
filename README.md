@@ -36,7 +36,7 @@ Live app: <https://tiffin-ledger-three.vercel.app>
 
 In **Vercel → Project → Settings → Environment Variables**, add the same `VITE_FIREBASE_*` values as in `.env.local`, with one difference:
 
-- Set `VITE_FIREBASE_AUTH_DOMAIN` to the Vercel domain, for example `tiffin-ledger.vercel.app`.
+- `VITE_FIREBASE_AUTH_DOMAIN` is only used locally. In production the app signs in on its own domain.
 
 `vercel.json` proxies `/__/auth/*` to Firebase, so sign-in runs on the app's own domain. That's what makes Google sign-in work in the iPhone Home Screen app.
 
