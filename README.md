@@ -28,7 +28,9 @@ Without a `.env.local` the app runs in **Preview mode**: everything works except
 ## Hosting and backend
 
 - **Vercel** hosts the app. Importing this GitHub repo in Vercel means every push to `main` redeploys.
-- **Firebase** (project `tiffin-ledger-af37e`) provides Google sign-in, the Firestore database and the reminder functions.
+- **Firebase** (project `tiffin-ledger-af37e`) provides Google sign-in, the Firestore database and the reminder functions. Its hosting serves only `firebase-hosting/`, which redirects to Vercel and provides the sign-in helper files that `vercel.json` passes through.
+
+Live app: <https://tiffin-ledger-three.vercel.app>
 
 ### Vercel environment variables
 
@@ -48,7 +50,7 @@ In **Vercel → Project → Settings → Environment Variables**, add the same `
 ```bash
 npx firebase login
 # functions/.env holds APP_URL, the address a tapped reminder opens (your Vercel URL)
-npm run deploy:firebase     # Firestore rules + Cloud Functions
+npm run deploy:firebase     # Firestore rules, Cloud Functions and the redirect page
 ```
 
 ## Reminders
