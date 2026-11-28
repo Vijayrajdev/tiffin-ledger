@@ -25,7 +25,10 @@ export function TodayPage({ go, pendingPeople = 0 }: { go: (tab: string) => void
     <div>
       <header className="mb-6 animate-fade-up">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <Kicker>{relative ?? 'Day'} · Log your meals</Kicker>
+          <Kicker>
+            {relative ?? 'Day'}
+            <span className="hidden min-[420px]:inline"> · Log your meals</span>
+          </Kicker>
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -50,7 +53,7 @@ export function TodayPage({ go, pendingPeople = 0 }: { go: (tab: string) => void
             </button>
           </div>
         </div>
-        <h1 className="text-[clamp(2.6rem,11vw,5rem)] leading-[0.86] font-black text-ink uppercase">{WEEKDAY_LONG[weekday(date)]}</h1>
+        <h1 className="text-[clamp(2rem,11cqi,5rem)] leading-[0.86] font-black text-ink uppercase">{WEEKDAY_LONG[weekday(date)]}</h1>
         <div className="mt-2 font-serif text-3xl text-coral italic md:text-4xl">{fmtDayLong(date)}</div>
       </header>
 
@@ -72,7 +75,7 @@ export function TodayPage({ go, pendingPeople = 0 }: { go: (tab: string) => void
 
       <DayEditor date={date} />
 
-      <div className="mt-8 grid grid-cols-2 border-t border-l border-line md:grid-cols-3">
+      <div className="mt-8 grid grid-cols-2 border-t border-l border-line @2xl:grid-cols-3">
         <Stat
           label="Unpaid so far"
           value={fmt(upToToday?.total ?? 0)}
@@ -87,7 +90,7 @@ export function TodayPage({ go, pendingPeople = 0 }: { go: (tab: string) => void
         <button
           type="button"
           onClick={() => go('bills')}
-          className="group col-span-2 flex cursor-pointer items-center justify-between border-r border-b border-line p-4 text-left transition-colors duration-500 hover:bg-ink hover:text-on-ink md:col-span-1 md:p-5"
+          className="group col-span-2 flex cursor-pointer items-center justify-between border-r border-b border-line p-4 text-left transition-colors duration-500 hover:bg-ink hover:text-on-ink @2xl:col-span-1 md:p-5"
         >
           <div>
             <div className="label text-muted group-hover:text-on-ink/70">Settle up</div>

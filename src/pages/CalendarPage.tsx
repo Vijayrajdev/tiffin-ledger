@@ -140,7 +140,7 @@ export function CalendarPage() {
         <span>Dots: breakfast · lunch · dinner</span>
       </div>
 
-      <section className="mt-8 grid grid-cols-1 border-t border-l border-line md:grid-cols-[1fr_2fr]">
+      <section className="mt-8 grid grid-cols-1 border-t border-l border-line @2xl:grid-cols-[1fr_2fr]">
         <div className="border-r border-b border-line bg-ink p-5 text-on-ink">
           <div className="label opacity-70">{fmtMonth(month)} total</div>
           <div className="tabular mt-1 text-4xl font-semibold">{fmt(monthTotal)}</div>

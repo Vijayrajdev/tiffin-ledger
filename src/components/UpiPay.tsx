@@ -72,7 +72,7 @@ export function UpiPay({ amount, note, onPaid, go }: { amount: number; note: str
           >
             ₹ Pay {fmt(amount)} with UPI
           </a>
-          <button type="button" className="cursor-pointer text-xs text-muted underline underline-offset-2" onClick={() => setShowQr(true)}>
+          <button type="button" className="h-10 cursor-pointer text-sm text-muted underline underline-offset-2" onClick={() => setShowQr(true)}>
             Paying from another phone? Show QR
           </button>
         </div>

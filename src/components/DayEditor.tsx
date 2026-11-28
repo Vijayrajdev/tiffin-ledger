@@ -49,7 +49,7 @@ export function DayEditor({ date, compact }: { date: string; compact?: boolean }
       )}
       {!prices && !beforeStart && <Notice tone="coral">No prices are set for this date yet. Add them on the Prices screen.</Notice>}
 
-      <div className={cx('grid gap-3', !compact && 'md:grid-cols-3')}>
+      <div className={cx('grid gap-3', !compact && '@3xl:grid-cols-3')}>
         {MEALS.map((k) => (
           <div key={k} className={cx('border border-line bg-paper p-3 transition-opacity', cancelled && 'opacity-40')}>
             <div className="mb-2 flex items-center justify-between">

@@ -56,9 +56,9 @@ export function App() {
   if (!data.settings) return <SetupPage />;
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
       {/* Side rail on tablet/laptop */}
-      <aside className="pt-safe pl-safe sticky top-0 hidden h-dvh flex-col border-r border-line md:flex">
+      <aside className="pt-safe pl-safe sticky top-0 hidden h-dvh flex-col border-r border-line lg:flex">
         <div className="border-b border-line px-5 py-5">
           <Wordmark small />
         </div>
@@ -90,14 +90,14 @@ export function App() {
 
       <div className="min-w-0">
         {/* Top bar on phone */}
-        <header className="pt-safe sticky top-0 z-30 border-b border-line bg-ivory/85 backdrop-blur-md md:hidden">
+        <header className="pt-safe sticky top-0 z-30 border-b border-line bg-ivory/85 backdrop-blur-md lg:hidden">
           <div className="px-safe flex items-center justify-between py-3">
             <Wordmark small />
             {preview && <span className="label border border-line px-1.5 text-muted">Preview</span>}
           </div>
         </header>
 
-        <main className="px-safe mx-auto max-w-5xl pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-10 md:pt-[calc(2.5rem+env(safe-area-inset-top))] md:pb-16">
+        <main className="px-safe @container mx-auto max-w-5xl pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-10 md:pt-8 lg:pt-[calc(2.5rem+env(safe-area-inset-top))] lg:pb-16">
           {error && (
             <div className="mb-4 border-l-2 border-coral bg-coral-soft px-4 py-3 text-sm">
               Sync problem: {error}. Your changes are saved on this device and will sync when it's fixed.
@@ -120,11 +120,11 @@ export function App() {
         <nav
           aria-label="Main"
           className={cx(
-            'pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 backdrop-blur-md transition-transform duration-300 md:hidden',
+            'pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 backdrop-blur-md transition-transform duration-300 lg:hidden',
             keyboard && 'translate-y-full',
           )}
         >
-          <div className="px-safe grid grid-cols-5">
+          <div className="px-safe mx-auto grid max-w-2xl grid-cols-5">
             {TABS.map((t) => (
               <a
                 key={t.id}

@@ -184,11 +184,11 @@ export function RemindersPanel() {
                   {info.label}
                   {sentToday && rule.on && <span className="label text-[9.5px] text-ink">✓ sent today</span>}
                 </div>
-                <div className="truncate text-xs text-muted">{info.hint}</div>
+                <div className="text-xs text-pretty text-muted">{kind === 'payday' ? `Every ${WEEKDAY_LONG[payday]}: time to settle the bill` : info.hint}</div>
               </div>
               <Toggle checked={rule.on} onChange={(on) => save({ ...prefs, [kind]: { ...rule, on } })} label={`${info.label} reminder`} />
 
-              <div className={cx('col-start-2 col-end-4 flex items-center gap-2', !rule.on && 'pointer-events-none opacity-40')}>
+              <div className={cx('col-start-2 col-end-4 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1', !rule.on && 'pointer-events-none opacity-40')}>
                 <label className="relative">
                   <span className="sr-only">{info.label} time</span>
                   <input
@@ -196,10 +196,9 @@ export function RemindersPanel() {
                     value={rule.time}
                     disabled={!rule.on}
                     onChange={(e) => e.target.value && save({ ...prefs, [kind]: { ...rule, time: e.target.value } }, kind)}
-                    className="tabular h-10 w-[7.5rem] rounded-full border border-line bg-paper px-4 text-center text-base font-semibold text-ink outline-none focus:border-ink"
+                    className="tabular h-10 w-[7.75rem] min-w-0 rounded-full sm:w-[8.75rem] border border-line bg-paper px-3 text-center text-base font-semibold text-ink outline-none focus:border-ink"
                   />
                 </label>
-                {kind === 'payday' && <span className="label text-coral-deep">{WEEKDAY_LONG[payday]}s</span>}
                 <button
                   type="button"
                   onClick={() => previewOf(kind)}
@@ -251,7 +250,7 @@ export function RemindersPanel() {
       )}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-4 sm:px-6">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_14rem]">
           <div className="text-sm font-semibold">Also add them to your Calendar</div>
           <p className="text-xs text-muted">{onKinds.length ? onKinds.map((k) => `${REMINDER_INFO[k].label} ${prefs[k].time}`).join(' · ') : 'No reminders on'}</p>
         </div>

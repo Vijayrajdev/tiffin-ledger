@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PdfButton, type PdfJob } from '../components/PdfButton';
 import { ProofPicker } from '../components/ProofPicker';
 import { UpiPay } from '../components/UpiPay';
 import { Button, Card, Field, Label, Modal, Notice, PageTitle, Stat, cx, inputCls } from '../components/ui';
 import { useReady } from '../data/AppContext';
 import { newId } from '../data/store';
-import { draftBill, nextBillNo, paydayOf, periodPresets, sortPayments, summarize, unpaidFrom, type BillDraft } from '../lib/billing';
+import { draftBill, nextBillNo, paydayOf, periodPresets, sortPayments, summarize, unpaidFrom, type BillDraft, type SummaryRow } from '../lib/billing';
 import { WEEKDAY_LONG, daysBetween, fmtDay, fmtDayFull, fmtRange } from '../lib/dates';
 import { billFileName, makeBillPdf, warmUpPdf, type PdfBill } from '../lib/pdf';
 import { CHOICE_LABEL, MEAL_LABEL, type Payment, type Proof, type Settings } from '../lib/types';
@@ -96,7 +96,7 @@ export function BillsPage({ go }: { go?: (tab: string) => void }) {
     <div>
       <PageTitle kicker={`Bills · Settle up on ${WEEKDAY_LONG[payday]}`} title="Bills" accent={`${payments.length} paid`} />
 
-      <div className="grid grid-cols-2 border-t border-l border-line md:grid-cols-3">
+      <div className="grid grid-cols-2 border-t border-l border-line @2xl:grid-cols-3">
         <Stat
           label="Unpaid since"
           value={today >= from ? fmtDay(from) : '—'}
@@ -108,7 +108,7 @@ export function BillsPage({ go }: { go?: (tab: string) => void }) {
           value={fmt(sinceStart?.total ?? 0)}
           sub={sinceStart?.adjustment ? `incl. ${fmt(sinceStart.adjustment)} in changes` : 'Usual meals with your changes'}
         />
-        <div className="col-span-2 md:col-span-1">
+        <div className="col-span-2 @2xl:col-span-1">
           <Stat label="Last payment" value={latest ? fmt(latest.amount) : '—'} sub={latest ? `on ${fmtDay(latest.paidOn)}` : 'No bills yet'} />
         </div>
       </div>
@@ -122,8 +122,9 @@ export function BillsPage({ go }: { go?: (tab: string) => void }) {
         </div>
         <div className="space-y-5 p-4 sm:p-5">
           <div className="grid grid-cols-2 border-t border-l border-line sm:grid-cols-3 lg:grid-cols-5">
-            {[...presets, { id: 'custom', label: 'Custom date', to: '' }].map((p) => {
+            {[...presets, { id: 'custom', label: 'Custom date', to: '' }].map((p, i, all) => {
               const active = p.id === presetId;
+              const lastAlone = i === all.length - 1 && all.length % 2 === 1; // avoid an empty cell on phones
               return (
                 <button
                   key={p.id}
@@ -134,6 +135,7 @@ export function BillsPage({ go }: { go?: (tab: string) => void }) {
                   }}
                   className={cx(
                     'cursor-pointer border-r border-b border-line px-3 py-3 text-left transition-colors duration-300 sm:px-4',
+                    lastAlone && 'col-span-2 sm:col-span-1',
                     active ? 'bg-ink text-on-ink' : 'hover:bg-surface',
                   )}
                 >
@@ -323,8 +325,8 @@ function PaidBill({ payment, isLatest, onClose }: { payment: Payment; isLatest: 
   const rows = summarize(payment.lines);
   return (
     <div className="space-y-5">
-      <div className="flex items-end justify-between gap-4 bg-ink px-4 py-3 text-on-ink">
-        <div>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 bg-ink px-4 py-3 text-on-ink">
+        <div className="min-w-0 flex-[1_1_11rem]">
           <div className="label opacity-70">{fmtRange(payment.from, payment.to)}</div>
           <div className="text-xs opacity-80">
             Paid {fmtDayFull(payment.paidOn)} · {payment.lines.length} days
@@ -332,21 +334,11 @@ function PaidBill({ payment, isLatest, onClose }: { payment: Payment; isLatest: 
         </div>
         <div className="tabular text-3xl font-semibold">{fmt(payment.amount)}</div>
       </div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+      <div className="-mx-4 border-t border-line text-sm sm:mx-0 sm:border-x">
         {rows.map((r) => (
-          <div key={`${r.meal}${r.choice}${r.unit}`} className="col-span-2 flex justify-between border-b border-line py-1.5">
-            <span>
-              {MEAL_LABEL[r.meal]} <span className="text-muted">· {CHOICE_LABEL[r.choice]} · {r.count} × {fmt(r.unit)}</span>
-            </span>
-            <span className="tabular font-semibold">{fmt(r.subtotal)}</span>
-          </div>
+          <LineRow key={`${r.meal}${r.choice}${r.unit}`} title={<MealTitle meal={r.meal} choice={r.choice} />} sub={`${r.count} × ${fmt(r.unit)}`} amount={fmt(r.subtotal)} />
         ))}
-        {payment.adjustment !== 0 && (
-          <div className="col-span-2 flex justify-between py-1.5">
-            <span className="text-muted">Changes to earlier bills</span>
-            <span className="tabular font-semibold">{fmt(payment.adjustment)}</span>
-          </div>
-        )}
+        {payment.adjustment !== 0 && <LineRow tone="coral" title="Changes to earlier bills" amount={fmt(payment.adjustment)} />}
       </div>
       {payment.note && <p className="font-serif text-lg text-muted italic">“{payment.note}”</p>}
 
@@ -398,6 +390,29 @@ function PaidBill({ payment, isLatest, onClose }: { payment: Payment; isLatest: 
   );
 }
 
+function LineRow({ title, sub, amount, tone }: { title: ReactNode; sub?: ReactNode; amount: string; tone?: 'coral' }) {
+  return (
+    <div className={cx('flex items-center gap-3 border-b border-line px-3 py-2.5 sm:px-4', tone === 'coral' && 'bg-coral-soft/60')}>
+      <div className="min-w-0 flex-1">
+        <div className="font-medium">{title}</div>
+        {sub && <div className="tabular text-xs text-muted">{sub}</div>}
+      </div>
+      <div className="tabular shrink-0 text-right font-semibold">{amount}</div>
+    </div>
+  );
+}
+
+function MealTitle({ meal, choice }: { meal: SummaryRow['meal']; choice: SummaryRow['choice'] }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span aria-hidden className={cx('h-2 w-2 shrink-0 rounded-full', choice === 'egg' ? 'bg-coral' : 'bg-ink')} />
+      <span>
+        {MEAL_LABEL[meal]} <span className="text-muted">· {CHOICE_LABEL[choice]}</span>
+      </span>
+    </span>
+  );
+}
+
 function BillSummary({ draft }: { draft: BillDraft }) {
   const { fmt } = useReady();
   const rows = summarize(draft.lines);
@@ -407,27 +422,25 @@ function BillSummary({ draft }: { draft: BillDraft }) {
       <div className="text-sm">
         {rows.length === 0 && <div className="px-4 py-3 text-muted">No meals in this period.</div>}
         {rows.map((r) => (
-          <div key={`${r.meal}${r.choice}${r.unit}`} className="flex items-baseline gap-3 border-b border-line px-3 py-2.5 sm:px-4">
-            <span className="min-w-0 flex-1">
-              {MEAL_LABEL[r.meal]} <span className="text-muted">· {CHOICE_LABEL[r.choice]}</span>
-            </span>
-            <span className="tabular text-muted">
-              {r.count} × {fmt(r.unit)}
-            </span>
-            <span className="tabular w-20 text-right font-semibold">{fmt(r.subtotal)}</span>
-          </div>
+          <LineRow
+            key={`${r.meal}${r.choice}${r.unit}`}
+            title={<MealTitle meal={r.meal} choice={r.choice} />}
+            sub={`${r.count} × ${fmt(r.unit)}`}
+            amount={fmt(r.subtotal)}
+          />
         ))}
         {draft.drifts.map((d) => (
-          <div key={d.payment.id} className="flex items-baseline gap-3 border-b border-line bg-coral-soft/60 px-3 py-2.5 sm:px-4">
-            <span className="min-w-0 flex-1">
-              Changes to Bill #{d.payment.billNo} <span className="text-muted">· {fmtRange(d.payment.from, d.payment.to)}</span>
-            </span>
-            <span className="tabular w-20 text-right font-semibold">{fmt(d.diff)}</span>
-          </div>
+          <LineRow
+            key={d.payment.id}
+            tone="coral"
+            title={`Changes to Bill #${d.payment.billNo}`}
+            sub={`${fmtRange(d.payment.from, d.payment.to)} · was ${fmt(d.payment.settledTotal)}, now ${fmt(d.current)}`}
+            amount={fmt(d.diff)}
+          />
         ))}
       </div>
-      <div className="flex items-end justify-between gap-3 bg-ink px-4 py-3 text-on-ink">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 bg-ink px-4 py-3 text-on-ink">
+        <div className="min-w-0 flex-[1_1_11rem]">
           <Label className="text-on-ink/70!">Total · {fmtRange(draft.from, draft.to)}</Label>
           <div className="text-xs opacity-75">
             {draft.lines.length} days{cancelled ? ` · ${cancelled} cancelled` : ''}

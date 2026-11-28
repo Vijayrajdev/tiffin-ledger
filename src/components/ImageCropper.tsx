@@ -37,10 +37,15 @@ export function ImageCropper({ file, onDone, onCancel }: { file: File; onDone: (
     setUrl(u);
     const el = new Image();
     el.onload = () => {
-      setImg(el);
-      const r = autoTrim(el);
-      setAuto(r);
-      setRect(r);
+      // Safari can fire onload before the pixels are decoded; drawing it then gives a blank canvas.
+      el.decode()
+        .catch(() => {})
+        .then(() => {
+          setImg(el);
+          const r = autoTrim(el);
+          setAuto(r);
+          setRect(r);
+        });
     };
     el.onerror = () => setError("This image can't be opened. Try a screenshot (PNG or JPEG).");
     el.src = u;
@@ -108,10 +113,10 @@ export function ImageCropper({ file, onDone, onCancel }: { file: File; onDone: (
       <div className="flex justify-center bg-night/90 p-3">
         {url && (
           <div ref={box} className="relative inline-block touch-none select-none" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-            <img src={url} alt="Payment screenshot" draggable={false} className="block max-h-[52dvh] max-w-full select-none" />
+            <img src={url} alt="Payment screenshot" draggable={false} className="block max-h-[44dvh] max-w-full select-none" />
             {img && (
               <div
-                className="absolute cursor-move border-2 border-coral shadow-[0_0_0_9999px_rgba(14,22,32,0.6)]"
+                className="absolute cursor-move border border-white/80 shadow-[0_0_0_9999px_rgba(14,22,32,0.6)]"
                 style={{ left: pct(rect.x), top: pct(rect.y), width: pct(rect.w), height: pct(rect.h) }}
                 onPointerDown={onDown('move')}
               >
@@ -129,7 +134,7 @@ export function ImageCropper({ file, onDone, onCancel }: { file: File; onDone: (
                     style={handleStyle(h)}
                     aria-hidden
                   >
-                    <span className={h.length === 2 ? 'h-4 w-4 border-2 border-coral bg-paper' : 'h-2.5 w-6 rounded-full bg-coral ' + (h === 'e' || h === 'w' ? 'rotate-90' : '')} />
+                    <span className={handleLook(h)} />
                   </span>
                 ))}
               </div>
@@ -162,6 +167,29 @@ export function ImageCropper({ file, onDone, onCancel }: { file: File; onDone: (
       </div>
     </div>
   );
+}
+
+/** iOS-style marks: L-shaped corner brackets on the crop edge, thin bars mid-edge. */
+function handleLook(h: Handle): string {
+  const bracket = 'block h-4 w-4 border-coral';
+  switch (h) {
+    case 'nw':
+      return `${bracket} translate-x-[7px] translate-y-[7px] border-t-[3px] border-l-[3px]`;
+    case 'ne':
+      return `${bracket} -translate-x-[7px] translate-y-[7px] border-t-[3px] border-r-[3px]`;
+    case 'sw':
+      return `${bracket} translate-x-[7px] -translate-y-[7px] border-b-[3px] border-l-[3px]`;
+    case 'se':
+      return `${bracket} -translate-x-[7px] -translate-y-[7px] border-r-[3px] border-b-[3px]`;
+    case 'n':
+      return 'block h-[3px] w-5 translate-y-[1.5px] rounded-full bg-coral';
+    case 's':
+      return 'block h-[3px] w-5 -translate-y-[1.5px] rounded-full bg-coral';
+    case 'e':
+      return 'block h-5 w-[3px] -translate-x-[1.5px] rounded-full bg-coral';
+    default:
+      return 'block h-5 w-[3px] translate-x-[1.5px] rounded-full bg-coral';
+  }
 }
 
 function handleStyle(h: Handle): CSSProperties {

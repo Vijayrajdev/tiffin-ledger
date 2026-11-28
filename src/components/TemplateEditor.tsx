@@ -19,7 +19,7 @@ export function TemplateEditor({ value, onChange, payday = 5 }: { value: WeekTem
 
   return (
     <div className="border-t border-l border-line">
-      <div className="grid grid-cols-[minmax(3.5rem,1fr)_repeat(3,minmax(0,1.3fr))]">
+      <div className="grid grid-cols-[2.75rem_repeat(3,minmax(0,1fr))] sm:grid-cols-[minmax(3.5rem,1fr)_repeat(3,minmax(0,1.3fr))]">
         <div className="label border-r border-b border-line px-3 py-2 text-muted">Day</div>
         {MEALS.map((m) => (
           <button
@@ -27,14 +27,15 @@ export function TemplateEditor({ value, onChange, payday = 5 }: { value: WeekTem
             type="button"
             onClick={() => setColumn(m)}
             title={`Set ${MEAL_LABEL[m]} for every day`}
-            className="label min-w-0 cursor-pointer border-r border-b border-line px-2 py-2 text-left tracking-[0.1em] whitespace-nowrap text-ink hover:text-coral-deep sm:tracking-[0.22em]"
+            className="label min-h-11 min-w-0 cursor-pointer overflow-hidden border-r border-b border-line px-1 py-2 text-left text-[9.5px] tracking-[0.05em] whitespace-nowrap text-ink hover:text-coral-deep sm:px-2 sm:text-[10.5px] sm:tracking-[0.22em]"
           >
-            {MEAL_LABEL[m]} ↓
+            {MEAL_LABEL[m]}
+            <span className="hidden sm:inline"> ↓</span>
           </button>
         ))}
         {ORDER.map((day) => (
           <div key={day} className="contents">
-            <div className={cx('flex items-center border-r border-b border-line px-3 text-sm font-semibold', day === payday && 'text-coral-deep')}>
+            <div className={cx('flex items-center border-r border-b border-line px-2 text-sm font-semibold sm:px-3', day === payday && 'text-coral-deep')}>
               <span className="sm:hidden">{WEEKDAY_SHORT[day]}</span>
               <span className="hidden sm:inline">{WEEKDAY_LONG[day]}</span>
             </div>

@@ -48,7 +48,7 @@ export function PageTitle({ kicker, title, accent, children }: { kicker: string;
     <header className="mb-6 animate-fade-up md:mb-8">
       <Kicker className="mb-4">{kicker}</Kicker>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-[clamp(2rem,8vw,3.4rem)] leading-[0.9] font-black text-ink uppercase">
+        <h1 className="text-[clamp(1.9rem,8.5cqi,3.4rem)] leading-[0.9] font-black text-balance text-ink uppercase">
           {title}
           {accent && (
             <span className="ml-3 font-serif text-[0.62em] font-normal tracking-normal text-coral normal-case italic [font-stretch:100%]">
@@ -128,7 +128,7 @@ export function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cx(
-        'relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-300 disabled:opacity-45',
+        "relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-300 after:absolute after:-inset-2 after:content-[''] disabled:opacity-45",
         checked ? 'border-coral bg-coral' : 'border-line bg-surface',
       )}
     >
