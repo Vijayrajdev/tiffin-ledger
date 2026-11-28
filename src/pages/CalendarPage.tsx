@@ -56,7 +56,7 @@ export function CalendarPage() {
       <div className="animate-fade-up border-t border-l border-line">
         <div className="grid grid-cols-7">
           {WEEK_HEAD.map((d) => (
-            <div key={d} className={cx('label border-r border-b border-line px-1 py-2 text-center text-muted', d === 'Fri' && 'text-coral-deep')}>
+            <div key={d} className={cx('label min-w-0 overflow-hidden border-r border-b border-line px-0.5 py-2 text-center tracking-[0.12em] text-muted sm:tracking-[0.22em]', d === 'Fri' && 'text-coral-deep')}>
               {d}
             </div>
           ))}
@@ -77,7 +77,7 @@ export function CalendarPage() {
                 onClick={() => setOpen(date)}
                 aria-label={`${fmtDayWithWeekday(date)}: ${line.cancelled ? 'cancelled' : fmt(line.total)}${paid ? ', paid' : ''}`}
                 className={cx(
-                  'group relative flex aspect-square min-h-14 cursor-pointer flex-col justify-between border-r border-b border-line p-1 text-left transition-colors duration-300 sm:aspect-[1.15] sm:p-2',
+                  'group relative flex aspect-square min-w-0 cursor-pointer flex-col justify-between overflow-hidden border-r border-b border-line p-1 text-left transition-colors duration-300 sm:aspect-[1.15] sm:p-2',
                   inMonth ? 'bg-paper/60 hover:bg-ink-soft' : 'bg-transparent opacity-45 hover:opacity-80',
                   line.cancelled && billable && 'bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-line)_6px_7px)]',
                 )}

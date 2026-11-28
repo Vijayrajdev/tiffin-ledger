@@ -1,6 +1,7 @@
 import {
   GoogleAuthProvider,
   getAuth,
+  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
@@ -14,6 +15,16 @@ export const auth = () => getAuth(getFirebaseApp());
 
 export function watchUser(cb: (user: User | null) => void): () => void {
   return onAuthStateChanged(auth(), cb);
+}
+
+/** After a redirect sign-in (installed app), report any error that came back. */
+export async function redirectError(): Promise<string | null> {
+  try {
+    await getRedirectResult(auth());
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
 }
 
 export async function signInWithGoogle(): Promise<void> {

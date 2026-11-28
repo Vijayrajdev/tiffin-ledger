@@ -200,7 +200,7 @@ function ReminderSection() {
       const sent = await push.current!.sendTestReminder();
       setMsg(sent ? `Test sent to ${sent} device${sent === 1 ? '' : 's'}.` : 'No devices registered yet. Turn reminders off and on again.');
     } catch (e) {
-      setMsg(`Test failed: ${(e as Error).message}. Are the Cloud Functions deployed?`);
+      setMsg(`Test failed: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -255,6 +255,23 @@ function ReminderSection() {
         {status === 'denied' && <Notice tone="coral">Notifications are blocked for this site. Allow them in your browser settings to get reminders.</Notice>}
         {msg && <Notice tone="coral">{msg}</Notice>}
         <p className="text-xs text-muted">Each device you turn this on for gets its own reminder.</p>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold">Or use your phone’s Calendar</div>
+          <p className="text-xs text-muted">
+            Adds a daily alarm at {settings.reminderTime} plus a Friday payday alarm. Works on any phone, even without notifications.
+          </p>
+        </div>
+        <a
+          href={`/api/calendar?time=${encodeURIComponent(settings.reminderTime)}`}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line px-5 text-sm font-semibold transition-colors hover:border-ink hover:text-ink"
+        >
+          ▦ Add to Calendar
+        </a>
       </div>
     </Card>
   );

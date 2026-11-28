@@ -1,4 +1,4 @@
-import type { AppData, DayOverride, Payment, PriceVersion, Settings } from '../lib/types';
+import type { AppData, DayOverride, Payment, PriceVersion, Proof, Settings } from '../lib/types';
 
 /** Everything the screens can do to your data. Firestore and Preview mode both implement it. */
 export interface Store {
@@ -11,7 +11,13 @@ export interface Store {
   deletePrice(id: string): Promise<void>;
   /** Records a payment and marks earlier bills' adjustments as absorbed. */
   addPayment(payment: Payment, settle: { id: string; settledTotal: number }[]): Promise<void>;
+  /** Removes the payment and its screenshots. */
   deletePayment(id: string): Promise<void>;
+  /** Update a paid bill's screenshots or note. */
+  updatePayment(id: string, patch: Pick<Partial<Payment>, 'proofIds' | 'note'>): Promise<void>;
+  saveProof(proof: Proof): Promise<void>;
+  getProofs(ids: string[]): Promise<Proof[]>;
+  deleteProof(id: string): Promise<void>;
   /** Replace all data (used by backup restore). */
   importAll(data: AppData): Promise<void>;
 }

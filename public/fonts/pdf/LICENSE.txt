@@ -1,0 +1,5 @@
+These fonts are subsets (Latin + ₹) used only to draw PDF bills. All are licensed under the SIL Open Font License 1.1 (https://openfontlicense.org):
+- Archivo (Expanded Black) — Omnibus-Type
+- Geist (Regular, SemiBold) — Vercel
+- Instrument Serif (Italic) — Instrument
+- JetBrains Mono (Medium) — JetBrains

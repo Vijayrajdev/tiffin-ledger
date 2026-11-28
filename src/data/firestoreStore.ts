@@ -2,17 +2,19 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
   persistentMultipleTabManager,
   setDoc,
+  updateDoc,
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
 import { getFirebaseApp } from '../firebase';
-import type { AppData, DayOverride, Payment, PriceVersion, Settings } from '../lib/types';
+import type { AppData, DayOverride, Payment, PriceVersion, Proof, Settings } from '../lib/types';
 import { clean, emptyData, type Store } from './store';
 
 let db: Firestore | null = null;
@@ -31,6 +33,7 @@ function getDb(): Firestore {
  *   users/{uid}/days/{YYYY-MM-DD}  changes from the usual meals
  *   users/{uid}/prices/{id}        price versions
  *   users/{uid}/payments/{id}      paid bills
+ *   users/{uid}/proofs/{id}        payment screenshots (loaded only when needed)
  *   users/{uid}/tokens/{token}     devices that get reminders
  */
 export function createFirestoreStore(uid: string): Store {
@@ -99,7 +102,21 @@ export function createFirestoreStore(uid: string): Store {
       for (const s of settle) batch.update(doc(col('payments'), s.id), { settledTotal: s.settledTotal });
       await batch.commit();
     },
-    deletePayment: (id) => deleteDoc(doc(col('payments'), id)),
+    async deletePayment(id) {
+      const ref = doc(col('payments'), id);
+      const proofIds = ((await getDoc(ref)).data() as Payment | undefined)?.proofIds ?? [];
+      const batch = writeBatch(fs);
+      proofIds.forEach((pid) => batch.delete(doc(col('proofs'), pid)));
+      batch.delete(ref);
+      await batch.commit();
+    },
+    updatePayment: (id, patch) => updateDoc(doc(col('payments'), id), clean(patch)),
+    saveProof: (proof) => setDoc(doc(col('proofs'), proof.id), clean(proof)),
+    async getProofs(ids) {
+      const snaps = await Promise.all(ids.map((id) => getDoc(doc(col('proofs'), id))));
+      return snaps.filter((s) => s.exists()).map((s) => ({ ...(s.data() as Proof), id: s.id }));
+    },
+    deleteProof: (id) => deleteDoc(doc(col('proofs'), id)),
     async importAll(next) {
       // Clear existing documents, then write the backup, in batches under Firestore's 500-op limit.
       const ops: ((b: ReturnType<typeof writeBatch>) => void)[] = [];

@@ -45,7 +45,7 @@ export function SetupPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 md:py-16">
+    <div className="px-safe mx-auto max-w-3xl pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))] md:pt-16">
       <Kicker className="mb-6">Set up · Takes a minute</Kicker>
       <h1 className="text-[clamp(2.4rem,9vw,4.6rem)] leading-[0.88] font-black text-ink uppercase">
         Let's set up

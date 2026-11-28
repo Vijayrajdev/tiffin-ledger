@@ -85,6 +85,17 @@ export interface Payment {
   settledTotal: number;
   lines: BillLine[];
   note?: string;
+  /** Payment screenshots, stored separately (see Proof). */
+  proofIds?: string[];
+  createdAt: number;
+}
+
+/** A cropped, compressed screenshot of a payment (UPI receipt etc.). */
+export interface Proof {
+  id: string;
+  dataUrl: string; // image/jpeg data URL, kept well under Firestore's 1 MB document limit
+  width: number;
+  height: number;
   createdAt: number;
 }
 

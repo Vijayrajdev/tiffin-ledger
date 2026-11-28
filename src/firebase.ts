@@ -24,9 +24,6 @@ export const firebaseConfig = {
 
 export const VAPID_KEY = env.VITE_FIREBASE_VAPID_KEY as string | undefined;
 
-/** Cloud Functions region. Keep in sync with functions/src/index.ts. */
-export const FUNCTIONS_REGION = 'asia-south1';
-
 export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
 
 let app: FirebaseApp | null = null;

@@ -15,19 +15,19 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: false,
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,ttf}'],
         // jsPDF's optional HTML-rendering helpers are never used; keep them out of the offline cache.
-        globIgnores: ['**/html2canvas*', '**/index.es-*', '**/purify*', '**/store-icon-*'],
+        globIgnores: ['**/html2canvas*', '**/index.es-*', '**/purify*', '**/store-icon-*', '**/splash/**'],
       },
       includeAssets: ['icons/*.png', 'favicon.svg'],
       manifest: {
         name: 'Tiffin Ledger',
         short_name: 'Tiffin Ledger',
         description: 'Track your cloud-kitchen meals and settle the bill every Friday.',
-        theme_color: '#226192',
+        id: '/',
+        theme_color: '#eae6de',
         background_color: '#eae6de',
         display: 'standalone',
-        orientation: 'portrait',
         start_url: '/',
         scope: '/',
         icons: [

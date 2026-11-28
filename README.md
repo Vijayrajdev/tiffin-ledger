@@ -1,81 +1,188 @@
-# Tiffin Ledger
+<p align="center">
+  <img src=".github/readme/banner.svg" alt="Tiffin Ledger: every meal counted, every Friday settled" width="100%">
+</p>
 
-A meal-bill tracker for a cloud-kitchen subscription. You set your usual breakfast, lunch and dinner (plain or with egg), cancel the days or meals you skip, and settle up on Friday for one week, two weeks or a month. Each payment produces a PDF bill you can send to the kitchen.
+<p align="center">
+  <a href="https://tiffin-ledger-three.vercel.app"><img alt="Open the app" src="https://img.shields.io/badge/open-the_app_→-EF8557?style=flat-square"></a>
+  <img alt="Installable" src="https://img.shields.io/badge/installs_on-iPhone_·_Android_·_laptop-226192?style=flat-square">
+  <img alt="Works offline" src="https://img.shields.io/badge/works-offline_·_syncs_later-1f2a36?style=flat-square">
+  <img alt="Free to run" src="https://img.shields.io/badge/runs_on-free_plans_·_no_card-EAE6DE?style=flat-square&labelColor=EAE6DE&color=EAE6DE">
+  <img alt="React 19" src="https://img.shields.io/badge/React_19_·_Vite_·_Tailwind_4-226192?style=flat-square">
+</p>
 
-Built with React, TypeScript, Vite and Tailwind as an installable web app (PWA). It's hosted on Vercel, with Firebase providing Google sign-in, sync, offline storage and daily push reminders.
+<h3 align="center"><i>Pay for what you ate. Nothing more.</i></h3>
 
-## How billing works
+Tiffin Ledger keeps the bill for a cloud-kitchen meal subscription. Set your usual breakfast, lunch and dinner once
+(plain or with egg), cancel only what you skip, and settle up on Friday: one week, two weeks or a whole month at a time.
+Every payment becomes a PDF bill you can send to the kitchen on WhatsApp, with your payment screenshot attached.
 
-- **Usual meals** are billed every day from your start date unless you change or cancel them. Usual meals have start dates, so changing them never rewrites past days.
-- **Prices** have start dates too. Each day is billed at the price in force on that day.
-- **Payments** always start on the first unpaid day, so there are no gaps. You choose how far each one covers (to this Friday, next Friday, month end, or any date).
-- **Changes to paid days** (a meal you forgot to cancel, a price fixed later) are never applied silently. The difference is added to or taken off your next bill and listed on it as "Changes to Bill #N".
+<p align="center">
+  <img src=".github/readme/screens.png" alt="Today, Calendar and a paid bill on an iPhone" width="100%">
+</p>
 
-The billing engine is in `src/lib/billing.ts`, and its tests are in `src/lib/billing.test.ts`.
+<br>
 
-## Run it
+## 01 &nbsp;·&nbsp; What it does for you
 
-```bash
-npm install
-npm run dev        # http://localhost:5173
-npm test           # billing tests
-npm run build      # production build in dist/
-npm run preview    # serve the build (service worker on) at http://localhost:4173
-```
+| | Screen | You… | It… |
+|:-:|---|---|---|
+| ✦ | **Today** | Tap *Skip · Plain · Egg* for each meal, or cancel the whole day | Bills your usual meals automatically and shows what's due on Friday |
+| ▦ | **Calendar** | Tap any day to change it | Shows plain, egg, skipped, cancelled and paid days at a glance, with month totals |
+| ⁂ | **Bills** | Pick *to this Friday*, *next Friday*, *month end* or any date, and mark it paid | Works out the total, makes the PDF and opens the share sheet |
+| ⬡ | **Prices** | Change a price and say when it starts | Keeps the old price for earlier days, so past bills never change by accident |
+| ⌘ | **Settings** | Set your usual meals per weekday and a reminder time | Sends a daily nudge and keeps a backup file if you want one |
 
-Without a `.env.local` the app runs in **Preview mode**: everything works except sign-in, sync and reminders, and data stays in that browser.
+<br>
 
-## Hosting and backend
+## 02 &nbsp;·&nbsp; The bill it makes
 
-- **Vercel** hosts the app. Importing this GitHub repo in Vercel means every push to `main` redeploys.
-- **Firebase** (project `tiffin-ledger-af37e`) provides Google sign-in, the Firestore database and the reminder functions. Its hosting serves only `firebase-hosting/`, which redirects to Vercel and provides the sign-in helper files that `vercel.json` passes through.
+<p align="center">
+  <img src=".github/readme/bill.png" alt="A Tiffin Ledger PDF bill" width="560">
+</p>
 
-Live app: <https://tiffin-ledger-three.vercel.app>
+- An ink-blue header with the dates in large type and a **PAID** stamp
+- The total with days, meals, cancellations and the average per day
+- **What you had, by meal**, with a separate line whenever a price changed mid-period
+- **Day by day**: every date with plain/egg tags, cancelled days, your notes and a subtotal for each Friday week
+- **Payment proof**: your UPI screenshot, cropped to the part that matters, on the last page
 
-### Vercel environment variables
+> [!TIP]
+> When you add a screenshot, **Auto trim** removes the phone's status bar and plain borders. Drag the corners to keep just the amount, date and UPI reference.
 
-In **Vercel → Project → Settings → Environment Variables**, add the same `VITE_FIREBASE_*` values as in `.env.local`, with one difference:
+<br>
 
-- `VITE_FIREBASE_AUTH_DOMAIN` is only used locally. In production the app signs in on its own domain.
+## 03 &nbsp;·&nbsp; How the total is worked out
 
-`vercel.json` proxies `/__/auth/*` to Firebase, so sign-in runs on the app's own domain. That's what makes Google sign-in work in the iPhone Home Screen app.
+| | |
+|---|---|
+| **Usual meals by default** | Each weekday has usual meals, billed from your start date unless you change or cancel them. |
+| **Prices have start dates** | Every day is billed at the price in force on that day. A rise from the 23rd shows up as its own line. |
+| **No gaps** | A payment always starts on the first unpaid day. You only choose how far it reaches. |
+| **Paying ahead is fine** | Cancel a meal in a period you've already paid for, and the difference comes off your next bill as *Changes to Bill #N*. |
+| **Nothing silently rewritten** | Paid bills keep the exact lines you paid for, so their PDFs never change. |
 
-### Firebase console (one time)
+The rules live in [`src/lib/billing.ts`](src/lib/billing.ts) and are covered by tests in [`billing.test.ts`](src/lib/billing.test.ts).
 
-- **Authentication → Settings → Authorized domains:** add the Vercel domain.
-- **Usage and billing:** the project must be on **Blaze** for the reminder functions. Set a budget alert. One person's usage stays inside the free allowance.
+<br>
 
-### Deploy the backend
+## 04 &nbsp;·&nbsp; Put it on your phone
 
-```bash
-npx firebase login
-# functions/.env holds APP_URL, the address a tapped reminder opens (your Vercel URL)
-npm run deploy:firebase     # Firestore rules, Cloud Functions and the redirect page
-```
+| | |
+|---|---|
+| **iPhone / iPad** | Open the app in **Safari** → **Share** → **Add to Home Screen**, then open it from the Home Screen. |
+| **Android** | Open it in **Chrome** → **⋮** → **Install app**. |
+| **Laptop** | Chrome or Edge shows an install icon in the address bar. Or just keep it in a tab. |
 
-## Reminders
+It opens full-screen like a native app, works offline, and syncs when you're back online. Sign in with Google on each device to see the same data everywhere.
 
-- `dailyReminder` (in `functions/src/index.ts`) runs every 5 minutes. It sends a notification shortly after each person's reminder time, in their own time zone, at most once a day. The message lists today's meals, and on Friday it also says the bill is ready to settle.
-- `sendTestReminder` powers **Settings → Send a test**.
-- **iPhone/iPad:** in Safari, tap **Share → Add to Home Screen**, then open the app from the Home Screen and turn reminders on there. Web push on iOS only works for Home Screen apps.
-- Each device you enable gets its own reminder.
+<br>
 
-## Data layout (Firestore)
+## 05 &nbsp;·&nbsp; Reminders, two ways
+
+| | How | Needs |
+|---|---|---|
+| 🔔 **Push notification** | Shortly after your set time each day it lists today's meals; on Friday it adds *your bill is ready*. Tap it to open Today. | iPhone: the Home Screen app (iOS 16.4+). Android and laptops: any modern browser. |
+| 📅 **Calendar alarm** | **Settings → Add to Calendar** adds a daily alarm plus a Friday payday alarm to your phone's calendar. | Nothing. No server, no permissions. |
+
+Push reminders come from a tiny Vercel function ([`api/reminders.ts`](api/reminders.ts)), triggered every 10 minutes by a free
+GitHub Actions schedule ([`.github/workflows/reminders.yml`](.github/workflows/reminders.yml)) and delivered by Firebase Cloud Messaging.
+Everything stays on free plans.
+
+<br>
+
+## 06 &nbsp;·&nbsp; Your data
+
+- Sign in with **Google**. Data is stored in **Firestore** under your account, and [security rules](firestore.rules) let only you read or write it.
+- A local copy is kept on each device, so the app works without signal.
+- Payment screenshots are compressed to well under 0.5 MB and loaded only when you open a bill.
+- **Settings → Backup** downloads everything as one JSON file, and can restore it.
 
 ```
 users/{uid}                    settings, usual meals, reminder time
 users/{uid}/days/{YYYY-MM-DD}  changes from the usual meals
 users/{uid}/prices/{id}        price versions with start dates
-users/{uid}/payments/{id}      paid bills, including the exact lines that were billed
+users/{uid}/payments/{id}      paid bills, with the exact lines that were billed
+users/{uid}/proofs/{id}        payment screenshots
 users/{uid}/tokens/{token}     devices that receive reminders
 ```
 
-Security rules (`firestore.rules`) let each person read and write only their own `users/{uid}` tree.
+<br>
 
-## App stores (later)
+## 07 &nbsp;·&nbsp; Run it yourself
 
-The app is ready to wrap with Capacitor: `npm i @capacitor/core @capacitor/cli @capacitor/android @capacitor/ios`, then `npx cap init "Tiffin Ledger" com.yourname.tiffinledger --web-dir dist`. For native notifications, swap web push for `@capacitor/push-notifications`. The server side stays the same, because FCM delivers to Android and iOS devices too. A 1024×1024 store icon is at `public/icons/store-icon-1024.png`.
+You need [Node.js](https://nodejs.org) 20 or newer.
 
-## Design
+```bash
+git clone https://github.com/Vijayrajdev/tiffin-ledger.git
+cd tiffin-ledger
+npm install
+npm run dev        # http://localhost:5173 (no .env.local = Preview mode, data stays in the browser)
+npm test           # billing tests
+```
 
-The look comes from Pipewright: ivory paper, ink blue `#226192`, coral `#ef8557`, hairline grids, Archivo (extra-wide) headings, Instrument Serif italic accents, Geist body text and JetBrains Mono figures. Fonts are bundled so they work offline. Light and dark themes follow the system or a setting.
+<details>
+<summary><b>Connect your own Firebase + Vercel</b></summary>
+<br>
+
+1. **Firebase** (Spark plan is enough): create a project, enable **Authentication → Google**, create **Firestore**, register a **Web app**, and generate a **Web Push key** under Cloud Messaging.
+2. Copy [`.env.example`](.env.example) to `.env.local` and fill in the `VITE_FIREBASE_*` values.
+3. `npx firebase login`, put your project id in `.firebaserc`, then `npm run deploy:firebase` (security rules + a tiny redirect page).
+4. **Vercel**: import the repo and add these environment variables:
+
+   | Name | Value |
+   |---|---|
+   | `VITE_FIREBASE_*` | Same as `.env.local`. These are public identifiers; mark them **Config** if Vercel warns. |
+   | `FIREBASE_SERVICE_ACCOUNT` | The JSON from **Firebase → Project settings → Service accounts → Generate new private key**. Mark it **Sensitive**. |
+   | `CRON_SECRET` | Any long random string. |
+
+5. **Firebase → Authentication → Settings → Authorized domains**: add your Vercel domain.
+6. **Google Cloud → Credentials → Web client**: add `https://<domain>` as a JavaScript origin and `https://<domain>/__/auth/handler` as a redirect URI.
+7. **GitHub → Settings → Secrets → Actions**: add the same `CRON_SECRET`. If your domain isn't the default, set the repository variable `APP_URL`.
+
+`vercel.json` proxies `/__/auth` to Firebase so Google sign-in runs on your own domain, which is what makes it work inside the iPhone Home Screen app.
+
+</details>
+
+<br>
+
+## 08 &nbsp;·&nbsp; Questions
+
+<details>
+<summary><b>I forgot to cancel a meal last week and already paid.</b></summary>
+<br>
+Change the day anyway. It's marked as paid, and the difference shows up on your next bill as <i>Changes to Bill #N</i>.
+</details>
+
+<details>
+<summary><b>The kitchen raised its prices.</b></summary>
+<br>
+Open <b>Prices → Change prices</b> and pick the date the new prices start. Earlier days keep the old prices.
+</details>
+
+<details>
+<summary><b>I'm not getting reminders on my iPhone.</b></summary>
+<br>
+Reminders only work in the Home Screen app. Open it from the Home Screen, go to <b>Settings → Daily reminder</b>, turn it on and allow notifications, then tap <b>Send a test</b>. Or use <b>Add to Calendar</b> instead.
+</details>
+
+<details>
+<summary><b>Share PDF downloaded a file instead of opening WhatsApp.</b></summary>
+<br>
+On a computer the PDF downloads; on phones it opens the share sheet. If the button says <b>Prepare PDF</b>, tap once to make it, then tap <b>Share PDF</b>. iPhone only opens the share sheet from a direct tap.
+</details>
+
+<details>
+<summary><b>Light or dark?</b></summary>
+<br>
+It follows your phone. To force one, use <b>Settings → Appearance</b>.
+</details>
+
+<br>
+
+---
+
+<p align="center">
+  <img src="public/favicon.svg" width="44" alt=""><br>
+  <b>TIFFIN LEDGER</b><br>
+  <sub>Built by <a href="https://vijayraj.vercel.app">Vijay Raj C K</a> · design language shared with <a href="https://github.com/Vijayrajdev/Pipewright">Pipewright</a></sub>
+</p>

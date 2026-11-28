@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Kicker, Notice } from '../components/ui';
 import { useApp } from '../data/AppContext';
 import { isFirebaseConfigured } from '../firebase';
@@ -14,6 +14,14 @@ export function SignInPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    import('../data/auth').then(async (m) => {
+      const err = await m.redirectError();
+      if (err) setError(err);
+    });
+  }, []);
+
   async function signIn() {
     setError(null);
     setBusy(true);
@@ -28,7 +36,7 @@ export function SignInPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-4 pt-safe md:px-8">
+    <div className="px-safe pt-safe mx-auto flex min-h-dvh max-w-5xl flex-col md:px-8">
       <div className="flex items-center justify-between py-5">
         <Wordmark />
         <span className="label hidden text-muted sm:block">Meal bills · Cloud kitchen</span>

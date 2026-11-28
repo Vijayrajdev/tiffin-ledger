@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="560" viewBox="0 0 1280 560" role="img" aria-label="Tiffin Ledger: every meal counted, every Friday settled">
+  <defs>
+    <!-- paper grain for the blue panel -->
+    <filter id="crumple" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="3" seed="11" result="noise"/>
+      <feDiffuseLighting in="noise" lighting-color="#ffffff" surfaceScale="2.2" result="light">
+        <feDistantLight azimuth="235" elevation="58"/>
+      </feDiffuseLighting>
+      <feComposite in="light" in2="SourceGraphic" operator="in" result="lit"/>
+      <feBlend in="SourceGraphic" in2="lit" mode="multiply"/>
+    </filter>
+    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="7" height="7" fill="#1d4e77"/>
+      <rect width="1.4" height="7" fill="#3e77a6"/>
+    </pattern>
+  </defs>
+
+  <!-- ivory page -->
+  <rect width="1280" height="560" fill="#eae6de"/>
+
+  <!-- top bar: logo, wordmark, tabs -->
+  <g transform="translate(56 38) scale(0.75)">
+    <rect width="64" height="64" rx="14" fill="#226192"/>
+    <path d="M22 14h20" stroke="#ef8557" stroke-width="4" stroke-linecap="round"/>
+    <path d="M26 14v6M38 14v6" stroke="#f7f4ee" stroke-width="3"/>
+    <rect x="15" y="21" width="34" height="9" rx="2" fill="#f7f4ee"/>
+    <rect x="15" y="33" width="34" height="9" rx="2" fill="#f7f4ee"/>
+    <rect x="15" y="45" width="34" height="9" rx="2" fill="#ef8557"/>
+  </g>
+  <text x="114" y="73" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="23" letter-spacing="1" fill="#226192">TIFFIN<tspan dx="8" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="400" font-size="27" letter-spacing="0" fill="#ef8557">Ledger</tspan></text>
+  <g font-family="'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2.4" fill="#1f2a36" opacity="0.7">
+    <text x="806" y="68">TODAY</text>
+    <text x="890" y="68">CALENDAR</text>
+    <text x="1000" y="68">PRICES</text>
+    <text x="1090" y="68">SETTINGS</text>
+    <text x="1196" y="68" fill="#226192" opacity="1">BILLS</text>
+    <circle cx="1216" cy="80" r="2.5" fill="#ef8557" opacity="1"/>
+  </g>
+  <line x1="56" y1="104" x2="1224" y2="104" stroke="#cfc8bb" stroke-width="1"/>
+
+  <!-- stacked headline: solid / outline / solid / coral -->
+  <g font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" letter-spacing="-1.5">
+    <text x="52" y="200" font-size="78" fill="#226192">EVERY MEAL,</text>
+    <text x="52" y="284" font-size="78" fill="none" stroke="#226192" stroke-width="2.2">COUNTED.</text>
+    <text x="52" y="368" font-size="78" fill="#226192">EVERY FRIDAY,</text>
+    <text x="52" y="452" font-size="78" fill="#ef8557">SETTLED.</text>
+  </g>
+  <g font-family="'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" letter-spacing="3" fill="#5f6b77">
+    <line x1="56" y1="490" x2="56" y2="512" stroke="#226192" stroke-width="1.5"/>
+    <text x="70" y="506">MEAL BILLS FOR CLOUD-KITCHEN TIFFINS · LOG / BILL / SHARE</text>
+  </g>
+
+  <!-- blue panel: a week on the ledger -->
+  <g transform="translate(756 132)">
+    <rect width="468" height="372" fill="#226192" filter="url(#crumple)"/>
+    <rect y="372" width="468" height="6" fill="#ef8557"/>
+    <g font-family="'Helvetica Neue', Arial, sans-serif" font-weight="700" letter-spacing="2.2" font-size="11" fill="#aebec7">
+      <text x="30" y="40">BILL NO. 0004 · SAT → FRI</text>
+    </g>
+    <text x="30" y="88" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="38" letter-spacing="-0.5" fill="#eae6de">21–27 NOV</text>
+    <text x="258" y="88" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="32" fill="#ef8557">2026</text>
+
+    <!-- week grid: breakfast / lunch / dinner dots -->
+    <g font-family="'Helvetica Neue', Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.6" fill="#aebec7" text-anchor="middle">
+      <text x="54" y="132">SAT</text><text x="112" y="132">SUN</text><text x="170" y="132">MON</text><text x="228" y="132">TUE</text><text x="286" y="132">WED</text><text x="344" y="132">THU</text><text x="402" y="132">FRI</text>
+    </g>
+    <g stroke="#3e77a6" stroke-width="1" fill="none">
+      <rect x="25" y="144" width="406" height="58"/>
+      <path d="M83 144v58M141 144v58M199 144v58M257 144v58M315 144v58M373 144v58"/>
+    </g>
+    <rect x="315.5" y="144.5" width="57" height="57" fill="url(#hatch)"/>
+    <g>
+      <!-- each column: 3 dots (plain = cream, egg = coral, skip = ring) -->
+      <g transform="translate(54 173)"><circle cx="-14" r="5" fill="#eae6de"/><circle r="5" fill="#eae6de"/><circle cx="14" r="5" fill="#eae6de"/></g>
+      <g transform="translate(112 173)"><circle cx="-14" r="5" fill="#eae6de"/><circle r="5" fill="#eae6de"/><circle cx="14" r="4" fill="none" stroke="#aebec7" stroke-width="1.5"/></g>
+      <g transform="translate(170 173)"><circle cx="-14" r="5" fill="#eae6de"/><circle r="5" fill="#ef8557"/><circle cx="14" r="5" fill="#eae6de"/></g>
+      <g transform="translate(228 173)"><circle cx="-14" r="5" fill="#eae6de"/><circle r="5" fill="#eae6de"/><circle cx="14" r="5" fill="#eae6de"/></g>
+      <g transform="translate(286 173)"><circle cx="-14" r="5" fill="#ef8557"/><circle r="5" fill="#eae6de"/><circle cx="14" r="5" fill="#ef8557"/></g>
+      <g transform="translate(402 173)"><circle cx="-14" r="5" fill="#eae6de"/><circle r="5" fill="#eae6de"/><circle cx="14" r="5" fill="#eae6de"/></g>
+    </g>
+
+    <!-- total -->
+    <line x1="30" y1="236" x2="438" y2="236" stroke="#3e77a6" stroke-width="1"/>
+    <g font-family="'Helvetica Neue', Arial, sans-serif" font-weight="700" letter-spacing="2.2" font-size="11" fill="#aebec7">
+      <text x="30" y="266">AMOUNT PAID</text>
+      <text x="30" y="344" letter-spacing="1" font-weight="400" font-size="13.5" fill="#dbe6ef">17 meals · 1 day cancelled · PDF shared ⇢</text>
+    </g>
+    <text x="28" y="318" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="50" fill="#eae6de">₹1,125</text>
+
+    <!-- stamp -->
+    <g transform="translate(372 300) rotate(-14)">
+      <circle r="52" fill="none" stroke="#ef8557" stroke-width="3"/>
+      <circle r="44" fill="none" stroke="#ef8557" stroke-width="1.2"/>
+      <text y="7" text-anchor="middle" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="24" fill="#ef8557">PAID</text>
+      <text y="26" text-anchor="middle" font-family="'Courier New', monospace" font-weight="700" font-size="10" letter-spacing="1.5" fill="#ef8557">27 NOV</text>
+    </g>
+  </g>
+</svg>

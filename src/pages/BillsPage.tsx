@@ -1,11 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
+import { PdfButton, type PdfJob } from '../components/PdfButton';
+import { ProofPicker } from '../components/ProofPicker';
 import { Button, Card, Field, Label, Modal, Notice, PageTitle, Stat, cx, inputCls } from '../components/ui';
 import { useReady } from '../data/AppContext';
 import { newId } from '../data/store';
 import { draftBill, nextBillNo, periodPresets, sortPayments, summarize, unpaidFrom, type BillDraft } from '../lib/billing';
 import { daysBetween, fmtDay, fmtDayFull, fmtRange } from '../lib/dates';
-import { billFileName, makeBillPdf, shareOrDownload, type PdfBill } from '../lib/pdf';
-import { CHOICE_LABEL, MEAL_LABEL, type Payment } from '../lib/types';
+import { billFileName, makeBillPdf, warmUpPdf, type PdfBill } from '../lib/pdf';
+import { CHOICE_LABEL, MEAL_LABEL, type Payment, type Proof, type Settings } from '../lib/types';
+
+const pdfOf = (p: Payment, proofs: Proof[]): PdfBill => ({
+  title: `Bill #${p.billNo}`,
+  billNo: p.billNo,
+  from: p.from,
+  to: p.to,
+  lines: p.lines,
+  mealsTotal: p.mealsTotal,
+  adjustment: p.adjustment,
+  total: p.amount,
+  paidOn: p.paidOn,
+  note: p.note,
+  proofs,
+});
+
+async function job(bill: PdfBill, settings: Settings, fmt: (n: number) => string): Promise<PdfJob> {
+  const blob = await makeBillPdf(bill, settings);
+  return { blob, filename: billFileName(bill), text: `${bill.title} · ${fmtRange(bill.from, bill.to)} · ${fmt(bill.total)}` };
+}
 
 export function BillsPage() {
   const { data, settings, store, today, fmt } = useReady();
@@ -15,14 +36,13 @@ export function BillsPage() {
   const [customTo, setCustomTo] = useState('');
   const [paidOn, setPaidOn] = useState(today);
   const [note, setNote] = useState('');
+  const [proofs, setProofs] = useState<Proof[]>([]);
   const [confirming, setConfirming] = useState(false);
-  const [done, setDone] = useState<{ payment: Payment; blob: Blob | null } | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [undo, setUndo] = useState<Payment | null>(null);
+  const [saved, setSaved] = useState<{ payment: Payment; proofs: Proof[] } | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    void import('jspdf'); // warm up so sharing feels instant
-  }, []);
+  useEffect(() => warmUpPdf(), []);
 
   const preset = presets.find((p) => p.id === presetId);
   const to = presetId === 'custom' ? customTo : (preset?.to ?? presets[0].to);
@@ -31,70 +51,42 @@ export function BillsPage() {
   const payments = sortPayments(data.payments).reverse();
   const latest = payments[0];
   const sinceStart = today >= from ? draftBill(from, today, data, settings) : null;
+  const opened = payments.find((p) => p.id === openId) ?? null;
 
-  const pdfFor = (p: Payment): PdfBill => ({
-    title: `Bill #${p.billNo}`,
-    from: p.from,
-    to: p.to,
-    lines: p.lines,
-    mealsTotal: p.mealsTotal,
-    adjustment: p.adjustment,
-    total: p.amount,
-    paidOn: p.paidOn,
-    note: p.note,
-  });
-
-  async function preview(d: BillDraft) {
-    setBusy('preview');
-    try {
-      const bill: PdfBill = { title: 'Draft bill', ...d, note: note.trim() || undefined };
-      const blob = await makeBillPdf(bill, settings);
-      await shareOrDownload(blob, billFileName(bill), `Meal bill ${fmtRange(d.from, d.to)}`);
-    } finally {
-      setBusy(null);
-    }
-  }
+  const draftPdf = (d: BillDraft): PdfBill => ({ title: 'Draft bill', ...d, note: note.trim() || undefined, proofs });
 
   async function confirmPay(d: BillDraft) {
-    setBusy('pay');
+    setError(null);
+    const payment: Payment = {
+      id: newId(),
+      billNo: nextBillNo(data.payments),
+      from: d.from,
+      to: d.to,
+      paidOn,
+      mealsTotal: d.mealsTotal,
+      adjustment: d.adjustment,
+      amount: d.total,
+      settledTotal: d.mealsTotal,
+      lines: d.lines,
+      createdAt: Date.now(),
+      ...(note.trim() ? { note: note.trim() } : {}),
+      ...(proofs.length ? { proofIds: proofs.map((p) => p.id) } : {}),
+    };
     try {
-      const payment: Payment = {
-        id: newId(),
-        billNo: nextBillNo(data.payments),
-        from: d.from,
-        to: d.to,
-        paidOn,
-        mealsTotal: d.mealsTotal,
-        adjustment: d.adjustment,
-        amount: d.total,
-        settledTotal: d.mealsTotal,
-        lines: d.lines,
-        createdAt: Date.now(),
-        ...(note.trim() ? { note: note.trim() } : {}),
-      };
-      // Don't wait for the server: with the offline cache the write is safe locally right away.
+      // Screenshots first so the bill never points at a missing image. Writes are cached
+      // locally right away, so this doesn't wait on the network.
+      proofs.forEach((p) => void store.saveProof(p).catch((e) => setError(String(e.message ?? e))));
       void store.addPayment(
         payment,
         d.drifts.map((x) => ({ id: x.payment.id, settledTotal: x.current })),
       );
+      setSaved({ payment, proofs });
       setConfirming(false);
       setNote('');
+      setProofs([]);
       setPresetId('friday');
-      setDone({ payment, blob: null });
-      const blob = await makeBillPdf(pdfFor(payment), settings);
-      setDone({ payment, blob });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function share(p: Payment, blob?: Blob | null) {
-    setBusy(p.id);
-    try {
-      const b = blob ?? (await makeBillPdf(pdfFor(p), settings));
-      await shareOrDownload(b, billFileName(pdfFor(p)), `Meal bill #${p.billNo} · ${fmtRange(p.from, p.to)} · ${fmt(p.amount)}`);
-    } finally {
-      setBusy(null);
+    } catch (e) {
+      setError((e as Error).message);
     }
   }
 
@@ -103,19 +95,30 @@ export function BillsPage() {
       <PageTitle kicker="Bills · Settle up on Friday" title="Bills" accent={`${payments.length} paid`} />
 
       <div className="grid grid-cols-2 border-t border-l border-line md:grid-cols-3">
-        <Stat label="Unpaid since" value={today >= from ? fmtDay(from) : '—'} sub={today >= from ? `${daysBetween(from, today) + 1} days` : `Paid up to ${fmtDay(latest?.to ?? from)}`} />
-        <Stat accent label="Owed up to today" value={fmt(sinceStart?.total ?? 0)} sub={sinceStart?.adjustment ? `incl. ${fmt(sinceStart.adjustment)} in changes` : 'Usual meals with your changes'} />
-        <Stat label="Last payment" value={latest ? fmt(latest.amount) : '—'} sub={latest ? `on ${fmtDay(latest.paidOn)}` : 'No bills yet'} />
+        <Stat
+          label="Unpaid since"
+          value={today >= from ? fmtDay(from) : '—'}
+          sub={today >= from ? `${daysBetween(from, today) + 1} days` : `Paid up to ${fmtDay(latest?.to ?? from)}`}
+        />
+        <Stat
+          accent
+          label="Owed up to today"
+          value={fmt(sinceStart?.total ?? 0)}
+          sub={sinceStart?.adjustment ? `incl. ${fmt(sinceStart.adjustment)} in changes` : 'Usual meals with your changes'}
+        />
+        <div className="col-span-2 md:col-span-1">
+          <Stat label="Last payment" value={latest ? fmt(latest.amount) : '—'} sub={latest ? `on ${fmtDay(latest.paidOn)}` : 'No bills yet'} />
+        </div>
       </div>
 
       <Card className="mt-8 animate-fade-up">
-        <div className="border-b border-line px-5 py-4">
+        <div className="border-b border-line px-4 py-4 sm:px-5">
           <h2 className="text-xl font-black text-ink uppercase">Pay a bill</h2>
           <p className="mt-1 text-sm text-muted">
             Starts on <b className="text-text">{fmtDayFull(from)}</b>, the first unpaid day. Choose how far this payment covers.
           </p>
         </div>
-        <div className="space-y-5 p-5">
+        <div className="space-y-5 p-4 sm:p-5">
           <div className="grid grid-cols-2 border-t border-l border-line sm:grid-cols-3 lg:grid-cols-5">
             {[...presets, { id: 'custom', label: 'Custom date', to: '' }].map((p) => {
               const active = p.id === presetId;
@@ -128,14 +131,12 @@ export function BillsPage() {
                     if (p.id === 'custom' && !customTo) setCustomTo(presets[0].to);
                   }}
                   className={cx(
-                    'cursor-pointer border-r border-b border-line px-4 py-3 text-left transition-colors duration-300',
+                    'cursor-pointer border-r border-b border-line px-3 py-3 text-left transition-colors duration-300 sm:px-4',
                     active ? 'bg-ink text-on-ink' : 'hover:bg-surface',
                   )}
                 >
                   <div className={cx('label', active ? 'opacity-75' : 'text-muted')}>{p.label}</div>
-                  <div className="tabular mt-0.5 text-sm font-semibold">
-                    {p.to ? `${fmtDay(p.to)} · ${daysBetween(from, p.to) + 1}d` : 'Pick end date'}
-                  </div>
+                  <div className="tabular mt-0.5 text-sm font-semibold">{p.to ? `${fmtDay(p.to)} · ${daysBetween(from, p.to) + 1}d` : 'Pick end date'}</div>
                 </button>
               );
             })}
@@ -155,16 +156,25 @@ export function BillsPage() {
             </Field>
           </div>
 
+          <div>
+            <Label className="mb-2">Payment screenshot · optional</Label>
+            <ProofPicker proofs={proofs} onAdd={(p) => setProofs((x) => [...x, p])} onRemove={(p) => setProofs((x) => x.filter((y) => y.id !== p.id))} />
+            <p className="mt-2 text-xs text-muted">Crop it to the amount and reference. It's added to the PDF.</p>
+          </div>
+
           {!valid && <Notice tone="coral">Pick an end date on or after {fmtDay(from)}.</Notice>}
+          {error && <Notice tone="coral">{error}</Notice>}
 
           {draft && (
             <>
               <BillSummary draft={draft} />
-              <div className="flex flex-wrap justify-end gap-3">
-                <Button variant="ghost" disabled={!!busy} onClick={() => preview(draft)}>
-                  {busy === 'preview' ? 'Making PDF…' : '⇢ Preview PDF'}
-                </Button>
-                <Button variant="coral" size="lg" disabled={!!busy || draft.lines.length === 0} onClick={() => setConfirming(true)}>
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <PdfButton
+                  label="Share draft PDF"
+                  version={`${draft.from}|${draft.to}|${draft.total}|${note}|${proofs.map((p) => p.id).join()}`}
+                  make={() => job(draftPdf(draft), settings, fmt)}
+                />
+                <Button variant="coral" size="lg" disabled={draft.lines.length === 0} onClick={() => setConfirming(true)}>
                   ✓ Mark {fmt(draft.total)} as paid
                 </Button>
               </div>
@@ -176,33 +186,30 @@ export function BillsPage() {
       <section className="mt-10">
         <h2 className="mb-4 text-2xl font-black text-ink uppercase">
           Paid bills
-          <span className="ml-3 font-serif text-xl font-normal text-coral normal-case italic [font-stretch:100%]">history</span>
+          <span className="ml-3 font-serif text-xl font-normal text-coral normal-case italic [font-stretch:100%]">tap to open</span>
         </h2>
         {payments.length === 0 && <p className="text-sm text-muted">Bills you mark as paid appear here, each with its PDF.</p>}
         <div className="border-t border-line">
           {payments.map((p) => (
-            <div key={p.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line py-4">
-              <div className="w-14 font-serif text-3xl text-coral italic">#{p.billNo}</div>
-              <div className="min-w-40 flex-1">
-                <div className="font-semibold">{fmtRange(p.from, p.to)}</div>
-                <div className="text-xs text-muted">
-                  Paid {fmtDayFull(p.paidOn)} · {p.lines.length} days
-                  {p.adjustment ? ` · ${fmt(p.adjustment)} adjustment` : ''}
-                  {p.note ? ` · ${p.note}` : ''}
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setOpenId(p.id)}
+              className="flex w-full cursor-pointer items-center gap-4 border-b border-line py-4 text-left transition-colors hover:bg-surface sm:gap-6 sm:px-2"
+            >
+              <div className="w-12 shrink-0 font-serif text-3xl text-coral italic">#{p.billNo}</div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold">{fmtRange(p.from, p.to)}</div>
+                <div className="truncate text-xs text-muted">
+                  Paid {fmtDay(p.paidOn)} · {p.lines.length} days
+                  {p.proofIds?.length ? ` · ${p.proofIds.length} screenshot${p.proofIds.length > 1 ? 's' : ''}` : ''}
                 </div>
               </div>
-              <div className="tabular text-xl font-semibold text-ink">{fmt(p.amount)}</div>
-              <div className="flex gap-2">
-                <Button size="sm" variant="ghost" disabled={busy === p.id} onClick={() => share(p)}>
-                  {busy === p.id ? '…' : 'Share PDF'}
-                </Button>
-                {p.id === latest?.id && (
-                  <Button size="sm" variant="plain" onClick={() => setUndo(p)}>
-                    Undo
-                  </Button>
-                )}
-              </div>
-            </div>
+              <div className="tabular shrink-0 text-lg font-semibold text-ink sm:text-xl">{fmt(p.amount)}</div>
+              <span className="shrink-0 text-muted" aria-hidden>
+                ›
+              </span>
+            </button>
           ))}
         </div>
       </section>
@@ -212,18 +219,15 @@ export function BillsPage() {
           <div className="space-y-4">
             <p className="text-sm">
               Record a payment of <b className="tabular text-ink">{fmt(draft.total)}</b> for <b>{fmtRange(draft.from, draft.to)}</b>, paid on{' '}
-              <b>{fmtDayFull(paidOn)}</b>?
+              <b>{fmtDayFull(paidOn)}</b>
+              {proofs.length ? `, with ${proofs.length} screenshot${proofs.length > 1 ? 's' : ''}` : ''}?
             </p>
-            {draft.to > today && (
-              <Notice>
-                This pays ahead to {fmtDay(draft.to)}. If you cancel meals in that time, the difference comes off your next bill.
-              </Notice>
-            )}
+            {draft.to > today && <Notice>This pays ahead to {fmtDay(draft.to)}. If you cancel meals in that time, the difference comes off your next bill.</Notice>}
             <div className="flex justify-end gap-3">
               <Button variant="ghost" onClick={() => setConfirming(false)}>
                 Cancel
               </Button>
-              <Button variant="coral" disabled={busy === 'pay'} onClick={() => confirmPay(draft)}>
+              <Button variant="coral" onClick={() => confirmPay(draft)}>
                 Yes, mark as paid
               </Button>
             </div>
@@ -231,21 +235,19 @@ export function BillsPage() {
         )}
       </Modal>
 
-      <Modal open={!!done} onClose={() => setDone(null)} title="Payment saved">
-        {done && (
+      <Modal open={!!saved} onClose={() => setSaved(null)} title="Payment saved">
+        {saved && (
           <div className="space-y-5 text-center">
             <div className="font-serif text-6xl text-coral italic">✓</div>
             <p>
-              Bill #{done.payment.billNo} · {fmtRange(done.payment.from, done.payment.to)}
+              Bill #{saved.payment.billNo} · {fmtRange(saved.payment.from, saved.payment.to)}
               <br />
-              <b className="tabular text-2xl text-ink">{fmt(done.payment.amount)}</b>
+              <b className="tabular text-2xl text-ink">{fmt(saved.payment.amount)}</b>
             </p>
             <p className="text-sm text-muted">Send the PDF to the kitchen on WhatsApp, email or any app.</p>
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-              <Button variant="coral" size="lg" disabled={!done.blob || busy === done.payment.id} onClick={() => share(done.payment, done.blob)}>
-                {done.blob ? '⇢ Share PDF' : 'Making PDF…'}
-              </Button>
-              <Button variant="ghost" size="lg" onClick={() => setDone(null)}>
+              <PdfButton auto variant="coral" size="lg" version={saved.payment.id} make={() => job(pdfOf(saved.payment, saved.proofs), settings, fmt)} />
+              <Button variant="ghost" size="lg" onClick={() => setSaved(null)}>
                 Done
               </Button>
             </div>
@@ -253,32 +255,122 @@ export function BillsPage() {
         )}
       </Modal>
 
-      <Modal open={!!undo} onClose={() => setUndo(null)} title="Undo payment">
-        {undo && (
-          <div className="space-y-4">
-            <p className="text-sm">
-              Remove Bill #{undo.billNo} ({fmtRange(undo.from, undo.to)}, {fmt(undo.amount)})? Those days become unpaid again.
-            </p>
-            {undo.adjustment !== 0 && (
-              <Notice tone="coral">This bill included adjustments for earlier bills. They stay settled, so check your next total.</Notice>
-            )}
-            <div className="flex justify-end gap-3">
-              <Button variant="ghost" onClick={() => setUndo(null)}>
-                Keep it
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  void store.deletePayment(undo.id);
-                  setUndo(null);
-                }}
-              >
-                Remove bill
-              </Button>
-            </div>
+      <Modal open={!!opened} onClose={() => setOpenId(null)} title={opened ? `Bill #${opened.billNo}` : ''}>
+        {opened && <PaidBill payment={opened} isLatest={opened.id === latest?.id} onClose={() => setOpenId(null)} />}
+      </Modal>
+    </div>
+  );
+}
+
+function PaidBill({ payment, isLatest, onClose }: { payment: Payment; isLatest: boolean; onClose: () => void }) {
+  const { store, settings, fmt } = useReady();
+  const [proofs, setProofs] = useState<Proof[] | null>(null);
+  const [confirmUndo, setConfirmUndo] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ids = payment.proofIds ?? [];
+
+  useEffect(() => {
+    let live = true;
+    store
+      .getProofs(payment.proofIds ?? [])
+      .then((p) => live && setProofs(p))
+      .catch((e) => live && (setProofs([]), setError(String(e.message ?? e))));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payment.id, ids.join()]);
+
+  async function add(p: Proof) {
+    setError(null);
+    try {
+      setProofs((x) => [...(x ?? []), p]);
+      await Promise.race([store.saveProof(p), new Promise((r) => setTimeout(r, 300))]);
+      await store.updatePayment(payment.id, { proofIds: [...ids, p.id] });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  async function remove(p: Proof) {
+    setProofs((x) => (x ?? []).filter((y) => y.id !== p.id));
+    void store.updatePayment(payment.id, { proofIds: ids.filter((id) => id !== p.id) });
+    void store.deleteProof(p.id);
+  }
+
+  const rows = summarize(payment.lines);
+  return (
+    <div className="space-y-5">
+      <div className="flex items-end justify-between gap-4 bg-ink px-4 py-3 text-on-ink">
+        <div>
+          <div className="label opacity-70">{fmtRange(payment.from, payment.to)}</div>
+          <div className="text-xs opacity-80">
+            Paid {fmtDayFull(payment.paidOn)} · {payment.lines.length} days
+          </div>
+        </div>
+        <div className="tabular text-3xl font-semibold">{fmt(payment.amount)}</div>
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+        {rows.map((r) => (
+          <div key={`${r.meal}${r.choice}${r.unit}`} className="col-span-2 flex justify-between border-b border-line py-1.5">
+            <span>
+              {MEAL_LABEL[r.meal]} <span className="text-muted">· {CHOICE_LABEL[r.choice]} · {r.count} × {fmt(r.unit)}</span>
+            </span>
+            <span className="tabular font-semibold">{fmt(r.subtotal)}</span>
+          </div>
+        ))}
+        {payment.adjustment !== 0 && (
+          <div className="col-span-2 flex justify-between py-1.5">
+            <span className="text-muted">Changes to earlier bills</span>
+            <span className="tabular font-semibold">{fmt(payment.adjustment)}</span>
           </div>
         )}
-      </Modal>
+      </div>
+      {payment.note && <p className="font-serif text-lg text-muted italic">“{payment.note}”</p>}
+
+      <div>
+        <Label className="mb-2">Payment screenshots</Label>
+        {proofs === null ? (
+          <p className="text-sm text-muted">Loading…</p>
+        ) : (
+          <ProofPicker proofs={proofs} onAdd={add} onRemove={remove} />
+        )}
+      </div>
+      {error && <Notice tone="coral">{error}</Notice>}
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
+        {isLatest ? (
+          <Button variant="plain" onClick={() => setConfirmUndo(true)}>
+            Undo this payment
+          </Button>
+        ) : (
+          <span />
+        )}
+        {proofs !== null && (
+          <PdfButton auto variant="coral" version={`${payment.id}|${proofs.map((p) => p.id).join()}`} make={() => job(pdfOf(payment, proofs), settings, fmt)} />
+        )}
+      </div>
+
+      {confirmUndo && (
+        <div className="space-y-3 border border-coral-deep/40 bg-coral-soft/50 p-4">
+          <p className="text-sm">Remove Bill #{payment.billNo}? Those days become unpaid again, and its screenshots are deleted.</p>
+          {payment.adjustment !== 0 && <p className="text-xs text-muted">Adjustments it absorbed for earlier bills stay settled. Check your next total.</p>}
+          <div className="flex justify-end gap-3">
+            <Button size="sm" variant="ghost" onClick={() => setConfirmUndo(false)}>
+              Keep it
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                void store.deletePayment(payment.id);
+                onClose();
+              }}
+            >
+              Remove bill
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -289,33 +381,30 @@ function BillSummary({ draft }: { draft: BillDraft }) {
   const cancelled = draft.lines.filter((l) => l.cancelled).length;
   return (
     <div className="border border-line">
-      <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 text-sm">
-        {rows.length === 0 && <div className="col-span-3 px-4 py-3 text-muted">No meals in this period.</div>}
+      <div className="text-sm">
+        {rows.length === 0 && <div className="px-4 py-3 text-muted">No meals in this period.</div>}
         {rows.map((r) => (
-          <div key={`${r.meal}${r.choice}${r.unit}`} className="col-span-3 grid grid-cols-subgrid border-b border-line px-4 py-2.5">
-            <span>
+          <div key={`${r.meal}${r.choice}${r.unit}`} className="flex items-baseline gap-3 border-b border-line px-3 py-2.5 sm:px-4">
+            <span className="min-w-0 flex-1">
               {MEAL_LABEL[r.meal]} <span className="text-muted">· {CHOICE_LABEL[r.choice]}</span>
             </span>
             <span className="tabular text-muted">
               {r.count} × {fmt(r.unit)}
             </span>
-            <span className="tabular text-right font-semibold">{fmt(r.subtotal)}</span>
+            <span className="tabular w-20 text-right font-semibold">{fmt(r.subtotal)}</span>
           </div>
         ))}
         {draft.drifts.map((d) => (
-          <div key={d.payment.id} className="col-span-3 grid grid-cols-subgrid border-b border-line bg-coral-soft/60 px-4 py-2.5">
-            <span>
+          <div key={d.payment.id} className="flex items-baseline gap-3 border-b border-line bg-coral-soft/60 px-3 py-2.5 sm:px-4">
+            <span className="min-w-0 flex-1">
               Changes to Bill #{d.payment.billNo} <span className="text-muted">· {fmtRange(d.payment.from, d.payment.to)}</span>
             </span>
-            <span className="tabular text-muted">
-              {fmt(d.payment.settledTotal)} → {fmt(d.current)}
-            </span>
-            <span className="tabular text-right font-semibold">{fmt(d.diff)}</span>
+            <span className="tabular w-20 text-right font-semibold">{fmt(d.diff)}</span>
           </div>
         ))}
       </div>
-      <div className="flex items-end justify-between bg-ink px-4 py-3 text-on-ink">
-        <div>
+      <div className="flex items-end justify-between gap-3 bg-ink px-4 py-3 text-on-ink">
+        <div className="min-w-0">
           <Label className="text-on-ink/70!">Total · {fmtRange(draft.from, draft.to)}</Label>
           <div className="text-xs opacity-75">
             {draft.lines.length} days{cancelled ? ` · ${cancelled} cancelled` : ''}

@@ -1,7 +1,23 @@
-import type { AppData } from '../lib/types';
+import type { AppData, Proof } from '../lib/types';
 import { clean, emptyData, type Store } from './store';
 
 const KEY = 'tl-preview-data';
+const PROOF_KEY = 'tl-preview-proofs';
+
+function loadProofs(): Record<string, Proof> {
+  try {
+    return JSON.parse(localStorage.getItem(PROOF_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+function storeProofs(p: Record<string, Proof>) {
+  try {
+    localStorage.setItem(PROOF_KEY, JSON.stringify(p));
+  } catch {
+    throw new Error('Browser storage is full. Remove some screenshots or use the synced version.');
+  }
+}
 
 /** Preview mode: everything lives in this browser's storage. No account, no sync. */
 export function createLocalStore(): Store {
@@ -49,7 +65,26 @@ export function createLocalStore(): Store {
       const payments = data.payments.map((p) => (byId.has(p.id) ? { ...p, settledTotal: byId.get(p.id)! } : p));
       return commit({ ...data, payments: [...payments, payment] });
     },
-    deletePayment: (id) => commit({ ...data, payments: data.payments.filter((p) => p.id !== id) }),
+    deletePayment(id) {
+      const gone = data.payments.find((p) => p.id === id);
+      const proofs = loadProofs();
+      gone?.proofIds?.forEach((pid) => delete proofs[pid]);
+      storeProofs(proofs);
+      return commit({ ...data, payments: data.payments.filter((p) => p.id !== id) });
+    },
+    updatePayment: (id, patch) => commit({ ...data, payments: data.payments.map((p) => (p.id === id ? { ...p, ...patch } : p)) }),
+    async saveProof(proof) {
+      storeProofs({ ...loadProofs(), [proof.id]: proof });
+    },
+    async getProofs(ids) {
+      const all = loadProofs();
+      return ids.map((id) => all[id]).filter(Boolean);
+    },
+    async deleteProof(id) {
+      const all = loadProofs();
+      delete all[id];
+      storeProofs(all);
+    },
     importAll: (next) => commit(next),
   };
 }

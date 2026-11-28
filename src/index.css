@@ -33,10 +33,15 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --animate-fade-up: fade-up 0.7s var(--ease-out-expo) both;
   --animate-pop: pop 0.45s var(--ease-spring) both;
+  --animate-sheet: sheet 0.42s var(--ease-out-expo) both;
 
   @keyframes fade-up {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: none; }
+  }
+  @keyframes sheet {
+    from { transform: translateY(100%); }
+    to { transform: none; }
   }
   @keyframes pop {
     from { opacity: 0; transform: scale(0.96); }
@@ -87,14 +92,40 @@
   }
 
   html {
+    background-color: var(--color-ivory);
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overscroll-behavior: none;
   }
   body {
+    min-height: 100dvh;
     background-color: var(--color-ivory);
     color: var(--color-text);
     font-family: var(--font-sans);
     overflow-x: clip;
+    overscroll-behavior: none;
     -webkit-font-smoothing: antialiased;
+  }
+  /* App-like taps: no double-tap zoom delay, no accidental text selection or callouts. */
+  button,
+  a,
+  [role='button'],
+  [role='radio'],
+  [role='switch'] {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  /* Modals lock the page behind them. */
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
   /* Film grain over everything, like the original site. */
   body::before {
@@ -105,7 +136,15 @@
     pointer-events: none;
     opacity: 0.07;
     mix-blend-mode: var(--grain-blend);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-image: url('/textures/grain.png');
+    background-size: 180px 180px;
+  }
+  /* Phones and tablets: skip the blend mode, which makes iOS repaint on every scroll frame. */
+  @media (hover: none) {
+    body::before {
+      mix-blend-mode: normal;
+      opacity: 0.035;
+    }
   }
   h1,
   h2,
@@ -119,10 +158,33 @@
   textarea {
     font: inherit;
     color: inherit;
+    border-radius: 0;
   }
   input[type='date'],
   input[type='time'] {
     min-height: 2.75rem;
+  }
+  @supports (-webkit-touch-callout: none) {
+    input,
+    select,
+    textarea {
+      font-size: max(16px, 1em);
+    }
+    input[type='date'],
+    input[type='time'] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      line-height: 1.5;
+    }
+    input[type='date']::-webkit-date-and-time-value,
+    input[type='time']::-webkit-date-and-time-value {
+      text-align: left;
+      margin: 0;
+      min-height: 1.5em;
+    }
   }
   ::selection {
     background: var(--color-coral-soft);
@@ -143,7 +205,8 @@
 @utility paper {
   background-color: var(--color-paper);
   background-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.014' numOctaves='4' seed='3'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='2.5'%3E%3CfeDistantLight azimuth='225' elevation='60'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E");
+  background-image: url('/textures/paper.png');
+  background-size: 600px 600px;
 }
 
 @utility display {
@@ -162,4 +225,11 @@
 }
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
+}
+@utility px-safe {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+@utility pl-safe {
+  padding-left: env(safe-area-inset-left);
 }

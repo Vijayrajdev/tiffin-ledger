@@ -29,10 +29,15 @@ export function App() {
   const [tab, setTab] = useState<Tab>(readTab);
 
   useEffect(() => {
-    const onHash = () => setTab(readTab());
+    const onHash = () => {
+      setTab(readTab());
+      window.scrollTo({ top: 0 });
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  const keyboard = useKeyboardOpen();
 
   useReminderTokenRefresh(phase === 'ready' && !preview && !!data.settings?.reminderEnabled, account?.uid);
 
@@ -48,7 +53,7 @@ export function App() {
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
       {/* Side rail on tablet/laptop */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line md:flex">
+      <aside className="pt-safe pl-safe sticky top-0 hidden h-dvh flex-col border-r border-line md:flex">
         <div className="border-b border-line px-5 py-5">
           <Wordmark small />
         </div>
@@ -78,13 +83,13 @@ export function App() {
       <div className="min-w-0">
         {/* Top bar on phone */}
         <header className="pt-safe sticky top-0 z-30 border-b border-line bg-ivory/85 backdrop-blur-md md:hidden">
-          <div className="flex items-center justify-between px-4 py-3">
+          <div className="px-safe flex items-center justify-between py-3">
             <Wordmark small />
             {preview && <span className="label border border-line px-1.5 text-muted">Preview</span>}
           </div>
         </header>
 
-        <main className="mx-auto max-w-5xl px-4 pt-6 pb-32 md:px-10 md:pt-10 md:pb-16">
+        <main className="px-safe mx-auto max-w-5xl pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-10 md:pt-[calc(2.5rem+env(safe-area-inset-top))] md:pb-16">
           {error && (
             <div className="mb-4 border-l-2 border-coral bg-coral-soft px-4 py-3 text-sm">
               Sync problem: {error}. Your changes are saved on this device and will sync when it's fixed.
@@ -104,14 +109,20 @@ export function App() {
         </main>
 
         {/* Bottom tab bar on phone */}
-        <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 backdrop-blur-md md:hidden">
-          <div className="grid grid-cols-5">
+        <nav
+          aria-label="Main"
+          className={cx(
+            'pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 backdrop-blur-md transition-transform duration-300 md:hidden',
+            keyboard && 'translate-y-full',
+          )}
+        >
+          <div className="px-safe grid grid-cols-5">
             {TABS.map((t) => (
               <a
                 key={t.id}
                 href={`#${t.id}`}
                 aria-current={tab === t.id ? 'page' : undefined}
-                className={cx('relative flex flex-col items-center gap-0.5 py-2.5 transition-colors', tab === t.id ? 'text-ink' : 'text-muted')}
+                className={cx('relative flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 transition-colors', tab === t.id ? 'text-ink' : 'text-muted')}
               >
                 <span className={cx('text-lg leading-none transition-transform duration-300 ease-spring', tab === t.id && 'scale-110 text-coral')}>{t.glyph}</span>
                 <span className="text-[10px] font-semibold tracking-wide uppercase">{t.label}</span>
@@ -123,6 +134,25 @@ export function App() {
       </div>
     </div>
   );
+}
+
+/** True while the on-screen keyboard is up (a text field has focus), so the tab bar can step aside. */
+function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const isText = (el: EventTarget | null) =>
+      el instanceof HTMLTextAreaElement ||
+      (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color'].includes(el.type));
+    const onIn = (e: FocusEvent) => isText(e.target) && setOpen(true);
+    const onOut = () => setTimeout(() => setOpen(isText(document.activeElement)), 50);
+    document.addEventListener('focusin', onIn);
+    document.addEventListener('focusout', onOut);
+    return () => {
+      document.removeEventListener('focusin', onIn);
+      document.removeEventListener('focusout', onOut);
+    };
+  }, []);
+  return open;
 }
 
 function Splash() {

@@ -7,6 +7,9 @@ import './index.css';
 
 registerSW({ immediate: true });
 
+// iOS only shows :active (pressed) styles when a touch listener exists.
+document.addEventListener('touchstart', () => {}, { passive: true });
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppProvider>

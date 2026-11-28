@@ -11,7 +11,7 @@ declare let self: ServiceWorkerGlobalScope;
 // Offline app shell: every built file is cached; any page URL serves index.html.
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/__\//] }));
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/__\//, /^\/api\//] }));
 
 self.skipWaiting();
 clientsClaim();

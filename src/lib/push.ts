@@ -1,7 +1,7 @@
 import { deleteDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getAuth } from 'firebase/auth';
 import { deleteToken, getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
-import { FUNCTIONS_REGION, VAPID_KEY, getFirebaseApp, isFirebaseConfigured } from '../firebase';
+import { VAPID_KEY, getFirebaseApp, isFirebaseConfigured } from '../firebase';
 import { tokenDoc } from '../data/firestoreStore';
 import { isIOS, isStandalone } from './platform';
 
@@ -56,9 +56,14 @@ export async function disablePush(uid: string): Promise<void> {
   safeSet(TOKEN_KEY, null);
 }
 
+/** Ask the Vercel endpoint (api/test-reminder.ts) to push a test to this account's devices. */
 export async function sendTestReminder(): Promise<number> {
-  const fn = httpsCallable<void, { sent: number }>(getFunctions(getFirebaseApp(), FUNCTIONS_REGION), 'sendTestReminder');
-  return (await fn()).data.sent;
+  const user = getAuth(getFirebaseApp()).currentUser;
+  if (!user) throw new Error('Sign in first');
+  const res = await fetch('/api/test-reminder', { method: 'POST', headers: { authorization: `Bearer ${await user.getIdToken()}` } });
+  const body = (await res.json().catch(() => ({}))) as { sent?: number; error?: string };
+  if (!res.ok) throw new Error(body.error || `Server error ${res.status}`);
+  return body.sent ?? 0;
 }
 
 /** While the app is open, show reminders as normal notifications too. */

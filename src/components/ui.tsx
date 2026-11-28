@@ -153,7 +153,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 }
 
 export const inputCls =
-  'w-full min-h-11 border border-line bg-paper px-3 py-2 text-[15px] outline-none transition-colors focus:border-ink focus:ring-2 focus:ring-ink/15';
+  'w-full min-h-11 border border-line bg-paper px-3 py-2 text-base outline-none transition-colors focus:border-ink focus:ring-2 focus:ring-ink/15';
 
 export function Modal({
   open,
@@ -181,24 +181,31 @@ export function Modal({
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       className={cx(
-        'm-auto max-h-[92dvh] w-[calc(100%-1.5rem)] overflow-visible bg-transparent p-0 text-text backdrop:bg-night/55 backdrop:backdrop-blur-sm',
-        wide ? 'max-w-2xl' : 'max-w-lg',
+        // Phones: a bottom sheet. Larger screens: a centred card.
+        'mx-0 mt-auto mb-0 max-h-[94dvh] w-full max-w-none overflow-visible bg-transparent p-0 text-text backdrop:bg-night/55 backdrop:backdrop-blur-sm sm:m-auto sm:max-h-[90dvh] sm:w-[calc(100%-1.5rem)]',
+        wide ? 'sm:max-w-2xl' : 'sm:max-w-lg',
       )}
     >
       {open && (
-        <div className="paper flex max-h-[92dvh] animate-pop flex-col border border-line shadow-[0_30px_60px_-30px_var(--color-ink)]">
-          <div className="flex items-center justify-between border-b border-line px-5 py-3">
-            <h2 className="text-lg font-black text-ink uppercase">{title}</h2>
+        <div
+          // Focus the sheet, not the close button, so no focus ring flashes when it opens.
+          tabIndex={-1}
+          autoFocus
+          className="paper flex max-h-[94dvh] animate-sheet flex-col outline-none border-t border-line shadow-[0_-20px_60px_-30px_var(--color-ink)] sm:max-h-[90dvh] sm:animate-pop sm:border sm:shadow-[0_30px_60px_-30px_var(--color-ink)]"
+        >
+          <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-line sm:hidden" aria-hidden />
+          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+            <h2 className="min-w-0 truncate text-lg font-black text-ink uppercase">{title}</h2>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="grid h-9 w-9 cursor-pointer place-items-center border border-line text-ink hover:text-coral"
+              className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center border border-line text-ink hover:text-coral"
             >
               ✕
             </button>
           </div>
-          <div className="overflow-y-auto p-5">{children}</div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5">{children}</div>
         </div>
       )}
     </dialog>
