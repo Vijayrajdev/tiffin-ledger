@@ -65,31 +65,40 @@ async function dayInfo(uid: string, s: UserSettings, date: string, weekday: numb
   return { cancelled: !!day?.cancelled, meals, price, currency: s.currency || '₹', weekday };
 }
 
-export async function sendToUser(uid: string, title: string, body: string, appUrl: string, hash = '#today', tag = 'tiffin-ledger'): Promise<number> {
+export interface SendResult {
+  devices: number;
+  sent: number;
+  /** FCM error codes for devices that failed, e.g. "messaging/registration-token-not-registered". */
+  errors: string[];
+}
+
+export async function sendToUser(uid: string, title: string, body: string, appUrl: string, hash = '#today', tag = 'tiffin-ledger'): Promise<SendResult> {
   const db = getFirestore(adminApp());
   const snap = await db.collection(`users/${uid}/tokens`).get();
   const tokens = snap.docs.map((d) => d.id);
-  if (!tokens.length) return 0;
+  if (!tokens.length) return { devices: 0, sent: 0, errors: [] };
   const res = await getMessaging(adminApp()).sendEachForMulticast({
     tokens,
     webpush: {
+      headers: { Urgency: 'high', TTL: '3600' },
       notification: { title, body, icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', tag },
       fcmOptions: { link: `${appUrl.replace(/\/$/, '')}/${hash}` },
     },
   });
+  const errors = res.responses.filter((r) => !r.success).map((r) => r.error?.code ?? 'unknown');
   // Forget devices that uninstalled the app or turned notifications off.
   const stale = res.responses
     .map((r, i) => (!r.success && /registration-token-not-registered|invalid-registration-token|invalid-argument/.test(r.error?.code ?? '') ? tokens[i] : null))
     .filter((t): t is string => !!t);
   await Promise.all(stale.map((t) => db.doc(`users/${uid}/tokens/${t}`).delete()));
-  return res.successCount;
+  return { devices: tokens.length, sent: res.successCount, errors };
 }
 
 /** Send every reminder that's due right now (breakfast, lunch, dinner, end of day, Friday payday). */
 export async function runDueReminders(appUrl: string, now = new Date()) {
   const db = getFirestore(adminApp());
   const users = await db.collection('users').where('reminderEnabled', '==', true).get();
-  const results: { uid: string; kind: ReminderKind; sent: number }[] = [];
+  const results: { uid: string; kind: ReminderKind; sent: number; devices: number; errors?: string[] }[] = [];
   await Promise.all(
     users.docs.map(async (doc) => {
       const s = doc.data() as UserSettings;
@@ -115,8 +124,8 @@ export async function runDueReminders(appUrl: string, now = new Date()) {
       for (const kind of claimed) {
         const msg = messageFor(kind, info, prefs);
         if (!msg) continue; // e.g. a meal you're not having today
-        const sent = await sendToUser(doc.id, msg.title, msg.body, appUrl, '#today', `tl-${kind}`);
-        results.push({ uid: doc.id.slice(0, 6), kind, sent });
+        const r = await sendToUser(doc.id, msg.title, msg.body, appUrl, '#today', `tl-${kind}`);
+        results.push({ uid: doc.id.slice(0, 6), kind, sent: r.sent, devices: r.devices, ...(r.errors.length ? { errors: r.errors } : {}) });
       }
     }),
   );

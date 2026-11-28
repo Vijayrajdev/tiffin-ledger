@@ -20,9 +20,9 @@ export function SettingsPage() {
       <PageTitle kicker="Settings · Yours to tune" title="Settings" />
       <div className="space-y-6">
         <AdminPanel />
+        <RemindersPanel />
         <ProfileSection />
         <UsualMealsSection />
-        <RemindersPanel />
 
         <Card className="p-5 md:p-6">
           <SectionHead title="Appearance" />

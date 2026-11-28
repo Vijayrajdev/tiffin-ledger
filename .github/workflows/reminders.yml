@@ -1,11 +1,12 @@
 name: Daily reminders
 
-# Free scheduler for Tiffin Ledger's push reminders. Every 10 minutes it asks the
-# Vercel endpoint to send any reminders that are due; the endpoint decides who and when.
+# Backup scheduler for Tiffin Ledger's push reminders (the main one is cron-job.org,
+# because GitHub's schedules can start late or skip runs). It asks the Vercel endpoint
+# to send any reminders that are due; sending twice is impossible (one per reminder per day).
 # Needs the CRON_SECRET repository secret (same value as CRON_SECRET in Vercel).
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 jobs:

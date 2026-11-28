@@ -26,7 +26,7 @@ export async function POST(request: Request): Promise<Response> {
     for (const email of admins) {
       const admin = await getAuth(app).getUserByEmail(email).catch(() => null);
       if (!admin) continue;
-      notified += await sendToUser(admin.uid, 'New sign-up waiting', `${rec.name || rec.email} wants to use Tiffin Ledger. Tap to review.`, appUrl, '#settings');
+      notified += (await sendToUser(admin.uid, 'New sign-up waiting', `${rec.name || rec.email} wants to use Tiffin Ledger. Tap to review.`, appUrl, '#settings', 'tl-signup')).sent;
     }
     return json({ notified });
   } catch (e) {

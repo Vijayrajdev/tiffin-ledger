@@ -5,16 +5,17 @@ import { isFirebaseConfigured } from '../firebase';
 import { lineFor } from '../lib/billing';
 import { weekday } from '../lib/dates';
 import type { PushStatus } from '../lib/push';
-import { Button, Card, Label, Notice, Toggle, cx, inputCls } from './ui';
+import { Button, Card, Notice, Toggle, cx } from './ui';
 
 const GLYPH: Record<ReminderKind, string> = { breakfast: '◐', lunch: '●', dinner: '◑', daily: '✦', payday: '⁂' };
 
-/** Settings → Reminders: push on/off, then each reminder with its own time and a preview. */
+/** Settings → Reminders: push on/off for this device, then each reminder with its own time. */
 export function RemindersPanel() {
   const { settings, store, account, preview, data, today } = useReady();
   const prefs = prefsOf(settings);
   const [status, setStatus] = useState<PushStatus | 'loading'>('loading');
-  const [msg, setMsg] = useState<string | null>(null);
+  const [registered, setRegistered] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'ink' | 'coral'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<{ kind: ReminderKind; title: string; body: string } | null>(null);
   const push = useRef<typeof import('../lib/push') | null>(null);
@@ -27,10 +28,11 @@ export function RemindersPanel() {
     import('../lib/push').then(async (m) => {
       push.current = m;
       setStatus(await m.pushStatus());
+      setRegistered(m.isRegisteredHere());
     });
   }, [preview]);
 
-  const pushOn = settings.reminderEnabled && status === 'granted';
+  const pushOn = settings.reminderEnabled && status === 'granted' && registered;
   const canToggle = status === 'default' || status === 'granted' || (status === 'denied' && settings.reminderEnabled);
 
   function save(next: ReminderPrefs, resetLog?: ReminderKind) {
@@ -50,17 +52,20 @@ export function RemindersPanel() {
       if (on) {
         const granted = await m.enablePush(account.uid);
         setStatus(await m.pushStatus());
+        setRegistered(m.isRegisteredHere());
         if (!granted) {
-          setMsg('Notifications are blocked. Allow them for this app in your phone or browser settings, then try again.');
+          setMsg({ tone: 'coral', text: 'Notifications are blocked. Allow them for Tiffin Ledger in your phone’s Settings → Notifications, then try again.' });
           return;
         }
         await store.saveSettings({ reminderEnabled: true, reminders: prefs, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+        setMsg({ tone: 'ink', text: 'This device is set up. Tap “Send a test” to check.' });
       } else {
         await m.disablePush(account.uid);
+        setRegistered(false);
         await store.saveSettings({ reminderEnabled: false });
       }
     } catch (e) {
-      setMsg(`Couldn't set up notifications: ${(e as Error).message}`);
+      setMsg({ tone: 'coral', text: `Couldn't set up notifications: ${(e as Error).message}` });
     } finally {
       setBusy(false);
     }
@@ -70,10 +75,18 @@ export function RemindersPanel() {
     setMsg(null);
     setBusy(true);
     try {
-      const sent = await push.current!.sendTestReminder();
-      setMsg(sent ? `Test sent to ${sent} device${sent === 1 ? '' : 's'}.` : 'No devices registered yet. Turn notifications off and on again.');
+      // Re-save this device first, in case the browser rotated its push token.
+      if (account) await push.current!.saveToken(account.uid).catch(() => {});
+      const r = await push.current!.sendTestReminder();
+      if (!r.devices) setMsg({ tone: 'coral', text: 'No devices are registered. Turn notifications off and on again on this device.' });
+      else if (r.sent === r.devices) setMsg({ tone: 'ink', text: `Sent to ${r.sent} device${r.sent > 1 ? 's' : ''}. It should arrive within a few seconds.` });
+      else
+        setMsg({
+          tone: 'coral',
+          text: `Sent to ${r.sent} of ${r.devices} devices. ${r.errors.some((e) => /not-registered|invalid/.test(e)) ? 'Old devices were removed; turn notifications off and on again on this device.' : `Error: ${r.errors[0]}`}`,
+        });
     } catch (e) {
-      setMsg(`Test failed: ${(e as Error).message}`);
+      setMsg({ tone: 'coral', text: `Test failed: ${(e as Error).message}` });
     } finally {
       setBusy(false);
     }
@@ -84,13 +97,7 @@ export function RemindersPanel() {
     const line = lineFor(today, data, settings);
     const m = messageFor(
       kind,
-      {
-        cancelled: line.cancelled,
-        meals: line.meals,
-        price: line.amounts,
-        currency: settings.currency,
-        weekday: kind === 'payday' ? 5 : weekday(today),
-      },
+      { cancelled: line.cancelled, meals: line.meals, price: line.amounts, currency: settings.currency, weekday: kind === 'payday' ? 5 : weekday(today) },
       prefs,
     ) ?? {
       title: `No ${REMINDER_INFO[kind].label.toLowerCase()} reminder today`,
@@ -100,143 +107,169 @@ export function RemindersPanel() {
     if (pushOn && push.current) await push.current.showLocal(m.title, m.body, `tl-preview-${kind}`).catch(() => {});
   }
 
-  const calendarHref = `/api/calendar?r=${REMINDER_KINDS.filter((k) => prefs[k].on)
-    .map((k) => `${k}@${prefs[k].time}`)
-    .join(',')}`;
+  const onKinds = REMINDER_KINDS.filter((k) => prefs[k].on);
+  const calendarHref = `/api/calendar?r=${onKinds.map((k) => `${k}@${prefs[k].time}`).join(',')}`;
 
   return (
-    <Card className="p-5 md:p-6">
-      <div className="mb-5">
+    <Card className="overflow-hidden">
+      <div className="px-4 pt-5 pb-4 sm:px-6">
         <h2 className="text-xl font-black text-ink uppercase">Reminders</h2>
-        <p className="mt-1 text-sm text-muted">A nudge after each meal, so skipped meals get cancelled before they're billed.</p>
+        <p className="mt-1 text-sm text-muted">A nudge after each meal, so a skipped meal gets cancelled before it's billed.</p>
       </div>
 
-      {/* Master switch */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border border-line bg-paper px-4 py-3">
+      {/* This device */}
+      <div className="bg-ink px-4 py-4 text-on-ink sm:px-6">
         <div className="flex items-center gap-3">
-          <Toggle checked={pushOn} disabled={!canToggle || busy} onChange={toggle} label="Push notifications" />
-          <div>
-            <div className="text-sm font-semibold">Push notifications {pushOn ? 'on' : 'off'}</div>
-            <div className="text-xs text-muted">On this device · {settings.timezone}</div>
+          <div className="min-w-0 flex-1">
+            <div className="label opacity-70">This device</div>
+            <div className="text-lg leading-tight font-semibold">Notifications {pushOn ? 'on' : 'off'}</div>
           </div>
+          <Toggle checked={pushOn} disabled={!canToggle || busy} onChange={toggle} label="Notifications on this device" />
         </div>
         {pushOn && (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={test}>
-            Send a test
-          </Button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={test}
+            className="mt-3 inline-flex h-10 cursor-pointer items-center rounded-full border border-on-ink/40 px-4 text-sm font-semibold transition-colors hover:bg-on-ink/10 disabled:opacity-50"
+          >
+            {busy ? 'Sending…' : 'Send a test'}
+          </button>
         )}
       </div>
 
-      <div className="mt-3 space-y-3">
+      <div className="space-y-3 px-4 pt-3 sm:px-6 empty:hidden">
         {status === 'needs-install' && (
           <Notice>
-            On iPhone and iPad, notifications need the app on your Home Screen. In Safari, tap <b>Share</b> then <b>Add to Home Screen</b>, open
-            Tiffin Ledger from there, and come back here.
+            On iPhone, notifications only work in the Home Screen app. In Safari tap <b>Share → Add to Home Screen</b>, then open Tiffin Ledger from your
+            Home Screen and turn them on here.
           </Notice>
         )}
-        {status === 'no-sw' && <Notice>Notifications work in the installed or deployed app, not the development server.</Notice>}
+        {status === 'no-sw' && <Notice>Notifications work in the installed app, not the development server.</Notice>}
         {status === 'unsupported' && (
           <Notice>
             {preview || !isFirebaseConfigured
-              ? 'Push needs the synced version (Google sign-in). The Calendar option below works anywhere.'
-              : "This browser can't receive push notifications. Try Chrome, Edge, Firefox, or Safari on a Mac."}
+              ? 'Notifications need the synced version (Google sign-in). The Calendar option below works anywhere.'
+              : "This browser can't receive notifications. Use the Home Screen app on iPhone, or Chrome on Android."}
           </Notice>
         )}
-        {status === 'denied' && <Notice tone="coral">Notifications are blocked for this app. Allow them in your phone or browser settings.</Notice>}
-        {msg && <Notice tone="coral">{msg}</Notice>}
+        {status === 'denied' && (
+          <Notice tone="coral">
+            Notifications are blocked. On iPhone open <b>Settings → Notifications → Tiffin Ledger</b> and allow them, then come back.
+          </Notice>
+        )}
+        {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       </div>
 
       {/* Each reminder */}
-      <div className="mt-5 border-t border-line">
+      <ul className="mt-3">
         {REMINDER_KINDS.map((kind) => {
           const rule = prefs[kind];
           const info = REMINDER_INFO[kind];
+          const sentToday = settings.reminderLog?.[kind] === today;
           return (
-            <div key={kind} className={cx('flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line py-3', !rule.on && 'opacity-60')}>
-              <Toggle checked={rule.on} onChange={(on) => save({ ...prefs, [kind]: { ...rule, on } })} label={`${info.label} reminder`} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 font-semibold">
-                  <span className="text-ink" aria-hidden>
-                    {GLYPH[kind]}
-                  </span>
+            <li key={kind} className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-x-3 gap-y-2 border-t border-line px-4 py-3.5 sm:px-6">
+              <span
+                aria-hidden
+                className={cx(
+                  'grid h-10 w-10 place-items-center text-lg transition-colors',
+                  rule.on ? (kind === 'payday' ? 'bg-coral text-night' : 'bg-ink text-on-ink') : 'border border-line text-muted',
+                )}
+              >
+                {GLYPH[kind]}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 font-semibold">
                   {info.label}
-                  {kind === 'payday' && <span className="label text-coral-deep">Fri</span>}
+                  {sentToday && rule.on && <span className="label text-[9.5px] text-ink">✓ sent today</span>}
                 </div>
-                <div className="text-xs text-muted">{info.hint}</div>
+                <div className="truncate text-xs text-muted">{info.hint}</div>
               </div>
-              <input
-                type="time"
-                aria-label={`${info.label} reminder time`}
-                className={`${inputCls} w-32!`}
-                value={rule.time}
-                disabled={!rule.on}
-                onChange={(e) => e.target.value && save({ ...prefs, [kind]: { ...rule, time: e.target.value } }, kind)}
-              />
-              <Button size="sm" variant="plain" onClick={() => previewOf(kind)}>
-                Preview
-              </Button>
-            </div>
+              <Toggle checked={rule.on} onChange={(on) => save({ ...prefs, [kind]: { ...rule, on } })} label={`${info.label} reminder`} />
+
+              <div className={cx('col-start-2 col-end-4 flex items-center gap-2', !rule.on && 'pointer-events-none opacity-40')}>
+                <label className="relative">
+                  <span className="sr-only">{info.label} time</span>
+                  <input
+                    type="time"
+                    value={rule.time}
+                    disabled={!rule.on}
+                    onChange={(e) => e.target.value && save({ ...prefs, [kind]: { ...rule, time: e.target.value } }, kind)}
+                    className="tabular h-10 w-[7.5rem] rounded-full border border-line bg-paper px-4 text-center text-base font-semibold text-ink outline-none focus:border-ink"
+                  />
+                </label>
+                {kind === 'payday' && <span className="label text-coral-deep">Fridays</span>}
+                <button
+                  type="button"
+                  onClick={() => previewOf(kind)}
+                  className="ml-auto h-10 cursor-pointer rounded-full px-3 text-sm font-semibold text-ink hover:text-coral-deep"
+                >
+                  Preview
+                </button>
+              </div>
+            </li>
           );
         })}
-      </div>
-
-      {shown && (
-        <div className="mt-4 flex items-start gap-3 rounded-[20px] border border-line bg-surface p-3 shadow-sm" role="status">
-          <svg viewBox="0 0 64 64" className="h-9 w-9 shrink-0 rounded-[9px]" aria-hidden>
-            <rect width="64" height="64" fill="#226192" />
-            <path d="M22 14h20" stroke="#ef8557" strokeWidth="4" strokeLinecap="round" />
-            <path d="M26 14v6M38 14v6" stroke="#f7f4ee" strokeWidth="3" />
-            <rect x="15" y="21" width="34" height="9" rx="2" fill="#f7f4ee" />
-            <rect x="15" y="33" width="34" height="9" rx="2" fill="#f7f4ee" />
-            <rect x="15" y="45" width="34" height="9" rx="2" fill="#ef8557" />
-          </svg>
-          <div className="min-w-0 flex-1">
-            <div className="flex justify-between gap-2">
-              <span className="font-semibold">{shown.title}</span>
-              <span className="shrink-0 text-xs text-muted">{prefs[shown.kind].time}</span>
-            </div>
-            <div className="text-sm">{shown.body}</div>
+        <li className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-x-3 border-t border-line px-4 py-3.5 sm:px-6">
+          <span aria-hidden className="grid h-10 w-10 place-items-center border border-line text-muted">
+            ⌀
+          </span>
+          <div className="min-w-0">
+            <div className="font-semibold">Only for meals I'm having</div>
+            <div className="text-xs text-muted">Stay quiet about skipped meals and cancelled days</div>
           </div>
-          <button type="button" aria-label="Close preview" className="cursor-pointer text-muted hover:text-coral" onClick={() => setShown(null)}>
-            ✕
-          </button>
-        </div>
-      )}
-      {shown && (
-        <p className="mt-2 text-xs text-muted">
-          {pushOn ? 'Also sent to this device as a real notification.' : 'Turn on push notifications to see previews as real notifications.'}
-        </p>
-      )}
-
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border border-line px-4 py-3">
-        <div className="flex items-center gap-3">
           <Toggle checked={prefs.onlyMeals} onChange={(onlyMeals) => save({ ...prefs, onlyMeals })} label="Only meals I'm having" />
-          <div>
-            <div className="text-sm font-semibold">Only for meals I'm having</div>
-            <div className="text-xs text-muted">No lunch reminder on a day you skipped lunch or cancelled</div>
-          </div>
-        </div>
-      </div>
+        </li>
+      </ul>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
+      {shown && (
+        <div className="border-t border-line bg-surface px-4 py-4 sm:px-6" role="status">
+          <div className="label mb-2 text-muted">Preview · {prefs[shown.kind].time}</div>
+          <div className="flex items-start gap-3 rounded-[20px] bg-paper p-3 shadow-[0_6px_20px_-12px_var(--color-ink)]">
+            <svg viewBox="0 0 64 64" className="h-9 w-9 shrink-0 rounded-[9px]" aria-hidden>
+              <rect width="64" height="64" fill="#226192" />
+              <path d="M22 14h20" stroke="#ef8557" strokeWidth="4" strokeLinecap="round" />
+              <path d="M26 14v6M38 14v6" stroke="#f7f4ee" strokeWidth="3" />
+              <rect x="15" y="21" width="34" height="9" rx="2" fill="#f7f4ee" />
+              <rect x="15" y="33" width="34" height="9" rx="2" fill="#f7f4ee" />
+              <rect x="15" y="45" width="34" height="9" rx="2" fill="#ef8557" />
+            </svg>
+            <div className="min-w-0 flex-1">
+              <div className="flex justify-between gap-2">
+                <span className="font-semibold">{shown.title}</span>
+                <span className="shrink-0 text-xs text-muted">now</span>
+              </div>
+              <div className="text-sm">{shown.body}</div>
+            </div>
+            <button type="button" aria-label="Close preview" className="cursor-pointer px-1 text-muted hover:text-coral" onClick={() => setShown(null)}>
+              ✕
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-muted">{pushOn ? 'Also shown on this device as a real notification.' : 'Turn on notifications above to see previews as real notifications.'}</p>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-4 sm:px-6">
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold">Or use your phone's Calendar</div>
-          <p className="text-xs text-muted">Adds an alarm for each reminder that's on. Works on any phone, even without notifications.</p>
-          <Label className="mt-1">
-            {REMINDER_KINDS.filter((k) => prefs[k].on)
-              .map((k) => `${REMINDER_INFO[k].label} ${prefs[k].time}`)
-              .join(' · ') || 'No reminders on'}
-          </Label>
+          <div className="text-sm font-semibold">Also add them to your Calendar</div>
+          <p className="text-xs text-muted">{onKinds.length ? onKinds.map((k) => `${REMINDER_INFO[k].label} ${prefs[k].time}`).join(' · ') : 'No reminders on'}</p>
         </div>
         <a
           href={calendarHref}
           target="_blank"
           rel="noopener"
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line px-5 text-sm font-semibold transition-colors hover:border-ink hover:text-ink"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-line px-4 text-sm font-semibold transition-colors hover:border-ink hover:text-ink"
         >
           ▦ Add to Calendar
         </a>
       </div>
+      {!pushOn && status === 'granted' && settings.reminderEnabled && (
+        <div className="px-4 pb-4 sm:px-6">
+          <Button size="sm" variant="ghost" onClick={() => toggle(true)}>
+            Register this device again
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }

@@ -2,12 +2,14 @@ import { json } from './_lib/admin.js';
 import { runDueReminders } from './_lib/reminders.js';
 
 /**
- * Sends due daily reminders. Called every few minutes by the GitHub Actions workflow
- * (.github/workflows/reminders.yml) with `Authorization: Bearer $CRON_SECRET`.
+ * Sends due reminders. Called every 5–10 minutes by a scheduler (cron-job.org, with the
+ * GitHub Actions workflow as a backup) using `Authorization: Bearer $CRON_SECRET`
+ * or `?key=$CRON_SECRET`. Safe to call often: each reminder goes out at most once a day.
  */
 async function handle(request: Request): Promise<Response> {
   const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) return json({ error: 'unauthorized' }, 401);
+  const given = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || new URL(request.url).searchParams.get('key');
+  if (!secret || given !== secret) return json({ error: 'unauthorized' }, 401);
   try {
     const appUrl = process.env.APP_URL || new URL(request.url).origin;
     return json(await runDueReminders(appUrl));

@@ -9,8 +9,8 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const { uid } = await getAuth(adminApp()).verifyIdToken(token);
     const appUrl = process.env.APP_URL || new URL(request.url).origin;
-    const sent = await sendToUser(uid, 'Tiffin Ledger test', 'Reminders are working. You’ll get one every day at your set time.', appUrl);
-    return json({ sent });
+    const r = await sendToUser(uid, 'Tiffin Ledger test', 'Notifications are working. Your meal reminders will arrive at the times you set.', appUrl, '#settings', 'tl-test');
+    return json(r);
   } catch (e) {
     const msg = (e as Error).message;
     return json({ error: msg }, /id token|auth/i.test(msg) ? 401 : 500);

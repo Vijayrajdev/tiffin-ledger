@@ -94,7 +94,7 @@ Each reminder has its own switch, time and **Preview** button in **Settings → 
 
 The meal and price are read from your ledger when the reminder is sent. With **Only for meals I'm having** on, a skipped or cancelled meal stays quiet.
 
-- **Push notifications** come from a small Vercel function ([`api/reminders.ts`](api/reminders.ts)), run every 10 minutes by a free GitHub Actions schedule ([`.github/workflows/reminders.yml`](.github/workflows/reminders.yml)) and delivered by Firebase Cloud Messaging. On iPhone, use the Home Screen app (iOS 16.4+).
+- **Push notifications** come from a small Vercel function ([`api/reminders.ts`](api/reminders.ts)), called every 5 minutes by a free [cron-job.org](https://cron-job.org) job, with a GitHub Actions schedule ([`.github/workflows/reminders.yml`](.github/workflows/reminders.yml)) as backup, and delivered by Firebase Cloud Messaging. On iPhone, use the Home Screen app (iOS 16.4+).
 - **Calendar alarms:** **Add to Calendar** puts the same reminders into your phone's calendar. No server or permissions needed.
 
 The schedule and wording live in [`api/_lib/plan.ts`](api/_lib/plan.ts), shared by the server and the Settings previews, and are covered by tests.
@@ -165,7 +165,8 @@ npm test           # billing tests
 
 5. **Firebase → Authentication → Settings → Authorized domains**: add your Vercel domain.
 6. **Google Cloud → Credentials → Web client**: add `https://<domain>` as a JavaScript origin and `https://<domain>/__/auth/handler` as a redirect URI.
-7. **GitHub → Settings → Secrets → Actions**: add the same `CRON_SECRET`. If your domain isn't the default, set the repository variable `APP_URL`.
+7. **cron-job.org** (free): create a job for `https://<domain>/api/reminders?key=<CRON_SECRET>`, every 5 minutes.
+8. **GitHub → Settings → Secrets → Actions**: add the same `CRON_SECRET` for the backup schedule. If your domain isn't the default, set the repository variable `APP_URL`.
 
 `vercel.json` proxies `/__/auth` to Firebase so Google sign-in runs on your own domain, which is what makes it work inside the iPhone Home Screen app.
 

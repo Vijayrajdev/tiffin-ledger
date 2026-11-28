@@ -49,6 +49,11 @@ export async function saveToken(uid: string): Promise<void> {
   safeSet(TOKEN_KEY, token);
 }
 
+/** True if this device has registered for notifications (a token was saved). */
+export function isRegisteredHere(): boolean {
+  return !!safeGet(TOKEN_KEY);
+}
+
 export async function disablePush(uid: string): Promise<void> {
   const token = safeGet(TOKEN_KEY);
   if (token) await deleteDoc(tokenDoc(uid, token)).catch(() => {});
@@ -56,14 +61,20 @@ export async function disablePush(uid: string): Promise<void> {
   safeSet(TOKEN_KEY, null);
 }
 
+export interface TestResult {
+  devices: number;
+  sent: number;
+  errors: string[];
+}
+
 /** Ask the Vercel endpoint (api/test-reminder.ts) to push a test to this account's devices. */
-export async function sendTestReminder(): Promise<number> {
+export async function sendTestReminder(): Promise<TestResult> {
   const user = getAuth(getFirebaseApp()).currentUser;
   if (!user) throw new Error('Sign in first');
   const res = await fetch('/api/test-reminder', { method: 'POST', headers: { authorization: `Bearer ${await user.getIdToken()}` } });
-  const body = (await res.json().catch(() => ({}))) as { sent?: number; error?: string };
+  const body = (await res.json().catch(() => ({}))) as Partial<TestResult> & { error?: string };
   if (!res.ok) throw new Error(body.error || `Server error ${res.status}`);
-  return body.sent ?? 0;
+  return { devices: body.devices ?? 0, sent: body.sent ?? 0, errors: body.errors ?? [] };
 }
 
 /** Show a notification straight away on this device (used by Settings previews). */
