@@ -8,3 +8,4 @@ functions/node_modules
 .firebase
 *.log
 .DS_Store
+build

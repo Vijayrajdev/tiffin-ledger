@@ -66,7 +66,7 @@ async function todaysMessage(uid: string, s: UserSettings, date: string, weekday
   };
 }
 
-export async function sendToUser(uid: string, title: string, body: string, appUrl: string): Promise<number> {
+export async function sendToUser(uid: string, title: string, body: string, appUrl: string, hash = '#today'): Promise<number> {
   const db = getFirestore(adminApp());
   const snap = await db.collection(`users/${uid}/tokens`).get();
   const tokens = snap.docs.map((d) => d.id);
@@ -75,7 +75,7 @@ export async function sendToUser(uid: string, title: string, body: string, appUr
     tokens,
     webpush: {
       notification: { title, body, icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', tag: 'daily-reminder' },
-      fcmOptions: { link: `${appUrl.replace(/\/$/, '')}/#today` },
+      fcmOptions: { link: `${appUrl.replace(/\/$/, '')}/${hash}` },
     },
   });
   // Forget devices that uninstalled the app or turned notifications off.
@@ -100,6 +100,9 @@ export async function runDueReminders(appUrl: string, now = new Date()) {
       if (local.minutes < due || local.minutes >= due + WINDOW_MINUTES) return;
       if (s.lastReminderDate === local.date) return;
       if (s.startDate && local.date < s.startDate) return;
+      // Only people an admin has approved (and not revoked) get reminders.
+      const access = (await db.doc(`access/${doc.id}`).get()).data() as { status?: string } | undefined;
+      if (access?.status !== 'approved') return;
       // Claim today's reminder first so overlapping runs can't send it twice.
       const claimed = await db.runTransaction(async (tx) => {
         const fresh = (await tx.get(doc.ref)).data() as UserSettings | undefined;

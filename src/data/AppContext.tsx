@@ -3,6 +3,7 @@ import { isFirebaseConfigured } from '../firebase';
 import { todayISO } from '../lib/dates';
 import { money } from '../lib/money';
 import type { AppData, Settings, ThemePref } from '../lib/types';
+import type { AccessRecord } from './access';
 import { createLocalStore } from './localStore';
 import { emptyData, type Store } from './store';
 
@@ -13,7 +14,8 @@ export interface Account {
   photoURL?: string;
 }
 
-type Phase = 'loading' | 'signed-out' | 'ready';
+/** `awaiting-access`: signed in, but an admin hasn't approved this account (or revoked it). */
+type Phase = 'loading' | 'signed-out' | 'awaiting-access' | 'ready';
 
 interface AppState {
   phase: Phase;
@@ -22,6 +24,9 @@ interface AppState {
   store: Store | null;
   data: AppData;
   error: string | null;
+  /** This person's access record (null in Preview mode or before it loads). */
+  access: AccessRecord | null;
+  isAdmin: boolean;
   today: string;
   fmt: (n: number) => string;
   startPreview: () => void;
@@ -38,6 +43,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [store, setStore] = useState<Store | null>(null);
   const [data, setData] = useState<AppData>(emptyData);
   const [error, setError] = useState<string | null>(null);
+  const [access, setAccess] = useState<AccessRecord | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const today = useToday();
 
   // Pick the store: Preview (this browser) or Firestore (signed in with Google).
@@ -54,23 +61,69 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return;
     }
     let unsub = () => {};
+    let stopAccess = () => {};
     let cancelled = false;
-    Promise.all([import('./auth'), import('./firestoreStore')]).then(([{ watchUser }, { createFirestoreStore }]) => {
-      if (cancelled) return;
-      unsub = watchUser((user) => {
-        if (!user) {
+    Promise.all([import('./auth'), import('./firestoreStore'), import('./access')]).then(
+      ([{ watchUser }, { createFirestoreStore }, gate]) => {
+        if (cancelled) return;
+        unsub = watchUser((user) => {
+          stopAccess();
+          stopAccess = () => {};
           setStore(null);
-          setAccount(null);
+          setAccess(null);
+          setIsAdmin(false);
           setData(emptyData());
-          setPhase('signed-out');
-          return;
-        }
-        setAccount({ uid: user.uid, name: user.displayName ?? '', email: user.email ?? '', photoURL: user.photoURL ?? undefined });
-        setStore(createFirestoreStore(user.uid));
-      });
-    });
+          if (!user) {
+            setAccount(null);
+            setPhase('signed-out');
+            return;
+          }
+          const acc: Account = { uid: user.uid, name: user.displayName ?? '', email: user.email ?? '', photoURL: user.photoURL ?? undefined };
+          setAccount(acc);
+          setPhase('loading');
+          let live = true;
+          stopAccess = () => {
+            live = false;
+          };
+          // Approval gate: the ledger opens only once an admin has approved this account.
+          gate.checkIsAdmin().then((admin) => {
+            if (!live) return;
+            setIsAdmin(admin);
+            let asked = false;
+            const stop = gate.watchAccess(
+              user.uid,
+              (rec) => {
+                if (!rec) {
+                  if (asked) return;
+                  asked = true;
+                  gate.requestAccess(acc, admin).catch((e: Error) => setError(e.message));
+                  setPhase('awaiting-access');
+                  return;
+                }
+                setAccess(rec);
+                // An admin's own record is always approved (fixes it if a flaky first check filed it as pending).
+                if (admin && rec.status !== 'approved') void gate.decide(user.uid, 'approved', acc.email).catch(() => {});
+                if (admin || rec.status === 'approved') {
+                  setStore((prev) => prev ?? createFirestoreStore(user.uid));
+                } else {
+                  setStore(null);
+                  setData(emptyData());
+                  setPhase('awaiting-access');
+                }
+              },
+              (e) => setError(e.message),
+            );
+            stopAccess = () => {
+              live = false;
+              stop();
+            };
+          });
+        });
+      },
+    );
     return () => {
       cancelled = true;
+      stopAccess();
       unsub();
     };
   }, [preview]);
@@ -98,6 +151,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       store,
       data,
       error,
+      access,
+      isAdmin,
       today,
       fmt: (n: number) => money(n, data.settings?.currency || '₹'),
       startPreview: () => {
@@ -109,7 +164,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setPreview(false);
       },
     }),
-    [phase, account, preview, store, data, error, today],
+    [phase, account, preview, store, data, error, access, isAdmin, today],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

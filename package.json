@@ -10,7 +10,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b",
-    "deploy:firebase": "firebase deploy --only firestore,hosting"
+    "deploy:firebase": "node scripts/build-rules.mjs && firebase deploy --only firestore,hosting",
+    "rules": "node scripts/build-rules.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-tiffin \"vitest run --config vitest.rules.config.ts\""
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",
@@ -25,6 +27,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",

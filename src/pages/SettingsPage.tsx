@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { AdminPanel } from '../components/AdminPanel';
 import { TemplateEditor } from '../components/TemplateEditor';
 import { Button, Card, Field, Label, Notice, PageTitle, Segmented, Toggle, inputCls } from '../components/ui';
 import { useReady } from '../data/AppContext';
+import { PLAN_LABEL } from '../data/access';
 import { isFirebaseConfigured } from '../firebase';
 import { templateFor, withTemplate } from '../lib/billing';
 import { fmtDayFull } from '../lib/dates';
@@ -11,12 +13,13 @@ import type { AppData, Settings, ThemePref } from '../lib/types';
 
 export function SettingsPage() {
   const app = useReady();
-  const { settings, store, data, today, account, preview } = app;
+  const { settings, store, data, today, account, preview, access, isAdmin } = app;
 
   return (
     <div>
       <PageTitle kicker="Settings · Yours to tune" title="Settings" />
       <div className="space-y-6">
+        <AdminPanel />
         <ProfileSection />
         <UsualMealsSection />
         <ReminderSection />
@@ -56,6 +59,10 @@ export function SettingsPage() {
                 <div>
                   <div className="font-semibold">{account?.name}</div>
                   <div className="text-sm text-muted">{account?.email} · synced</div>
+                  <div className="mt-1 text-xs text-muted">
+                    Plan: <b className="text-text">{PLAN_LABEL[access?.plan ?? 'free']}</b>
+                    {isAdmin ? ' · Admin' : ''}
+                  </div>
                 </div>
               </div>
               <Button variant="ghost" onClick={() => import('../data/auth').then((m) => m.signOut())}>

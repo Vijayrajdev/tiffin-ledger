@@ -1,5 +1,6 @@
 import {
   collection,
+  connectFirestoreEmulator,
   deleteDoc,
   doc,
   getDoc,
@@ -19,11 +20,14 @@ import { clean, emptyData, type Store } from './store';
 
 let db: Firestore | null = null;
 
-function getDb(): Firestore {
+export function getDb(): Firestore {
   // Offline cache: the app works without signal and syncs when you're back online.
-  db ??= initializeFirestore(getFirebaseApp(), {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-  });
+  if (!db) {
+    db = initializeFirestore(getFirebaseApp(), {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    });
+    if (import.meta.env.VITE_USE_EMULATORS === '1') connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  }
   return db;
 }
 

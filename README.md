@@ -104,11 +104,27 @@ users/{uid}/prices/{id}        price versions with start dates
 users/{uid}/payments/{id}      paid bills, with the exact lines that were billed
 users/{uid}/proofs/{id}        payment screenshots
 users/{uid}/tokens/{token}     devices that receive reminders
+access/{uid}                   sign-in requests: status (pending/approved/…) and plan
 ```
 
 <br>
 
-## 07 &nbsp;·&nbsp; Run it yourself
+## 07 &nbsp;·&nbsp; Who can use it
+
+Tiffin Ledger is **invite-only**. Anyone can sign in with Google, but they wait on an *Almost there* screen until an admin approves them.
+
+| | |
+|---|---|
+| **New sign-in** | Lands on the waiting screen. The admin gets a push notification and a badge on **Settings**. |
+| **Admin** | Approves, declines or revokes people in **Settings → People & access**. Approval opens the person's app instantly, and revoking closes it. |
+| **Enforced by the database** | [Firestore rules](firestore.rules) refuse every read and write of a ledger until its owner is approved, so it can't be bypassed from the browser. |
+| **Plans** | Everyone is on **Free · early access**. Each account already carries a `plan` field, ready for paid plans later. |
+
+Admins are listed in `ADMIN_EMAILS`, which is kept out of git. `npm run deploy:firebase` fills it into the rules, and the rules are covered by emulator tests (`npm run test:rules`, needs Java 21).
+
+<br>
+
+## 08 &nbsp;·&nbsp; Run it yourself
 
 You need [Node.js](https://nodejs.org) 20 or newer.
 
@@ -125,7 +141,7 @@ npm test           # billing tests
 <br>
 
 1. **Firebase** (Spark plan is enough): create a project, enable **Authentication → Google**, create **Firestore**, register a **Web app**, and generate a **Web Push key** under Cloud Messaging.
-2. Copy [`.env.example`](.env.example) to `.env.local` and fill in the `VITE_FIREBASE_*` values.
+2. Copy [`.env.example`](.env.example) to `.env.local`, fill in the `VITE_FIREBASE_*` values, and set `ADMIN_EMAILS` to your Google address.
 3. `npx firebase login`, put your project id in `.firebaserc`, then `npm run deploy:firebase` (security rules + a tiny redirect page).
 4. **Vercel**: import the repo and add these environment variables:
 
@@ -134,6 +150,7 @@ npm test           # billing tests
    | `VITE_FIREBASE_*` | Same as `.env.local`. These are public identifiers; mark them **Config** if Vercel warns. |
    | `FIREBASE_SERVICE_ACCOUNT` | The JSON from **Firebase → Project settings → Service accounts → Generate new private key**. Mark it **Sensitive**. |
    | `CRON_SECRET` | Any long random string. |
+   | `ADMIN_EMAILS` | Same as `.env.local`. Used to alert admins about new sign-ups. |
 
 5. **Firebase → Authentication → Settings → Authorized domains**: add your Vercel domain.
 6. **Google Cloud → Credentials → Web client**: add `https://<domain>` as a JavaScript origin and `https://<domain>/__/auth/handler` as a redirect URI.
@@ -145,7 +162,7 @@ npm test           # billing tests
 
 <br>
 
-## 08 &nbsp;·&nbsp; Questions
+## 09 &nbsp;·&nbsp; Questions
 
 <details>
 <summary><b>I forgot to cancel a meal last week and already paid.</b></summary>
@@ -169,6 +186,12 @@ Reminders only work in the Home Screen app. Open it from the Home Screen, go to 
 <summary><b>Share PDF downloaded a file instead of opening WhatsApp.</b></summary>
 <br>
 On a computer the PDF downloads; on phones it opens the share sheet. If the button says <b>Prepare PDF</b>, tap once to make it, then tap <b>Share PDF</b>. iPhone only opens the share sheet from a direct tap.
+</details>
+
+<details>
+<summary><b>I signed in but it says "Almost there".</b></summary>
+<br>
+New accounts need the admin's approval. Leave the page open: it opens the app by itself as soon as you're approved.
 </details>
 
 <details>

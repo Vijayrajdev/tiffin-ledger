@@ -1,8 +1,10 @@
 import {
   GoogleAuthProvider,
+  connectAuthEmulator,
   getAuth,
   getRedirectResult,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut as fbSignOut,
@@ -11,7 +13,18 @@ import {
 import { getFirebaseApp } from '../firebase';
 import { isStandalone } from '../lib/platform';
 
-export const auth = () => getAuth(getFirebaseApp());
+let emulatorConnected = false;
+export const auth = () => {
+  const a = getAuth(getFirebaseApp());
+  if (import.meta.env.VITE_USE_EMULATORS === '1' && !emulatorConnected) {
+    connectAuthEmulator(a, 'http://127.0.0.1:9099', { disableWarnings: true });
+    emulatorConnected = true;
+    // Test builds only: sign in as a fake Google user (the emulator accepts a JSON "id token").
+    (window as unknown as { __tlTestSignIn: (u: object) => Promise<unknown> }).__tlTestSignIn = (u) =>
+      signInWithCredential(a, GoogleAuthProvider.credential(JSON.stringify({ email_verified: true, ...u })));
+  }
+  return a;
+};
 
 export function watchUser(cb: (user: User | null) => void): () => void {
   return onAuthStateChanged(auth(), cb);

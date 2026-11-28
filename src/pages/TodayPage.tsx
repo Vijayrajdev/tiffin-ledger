@@ -5,7 +5,7 @@ import { useReady } from '../data/AppContext';
 import { buildLines, draftBill, sumLines, unpaidFrom } from '../lib/billing';
 import { WEEKDAY_LONG, addDays, daysBetween, fmtDay, fmtDayLong, fridayOnOrAfter, weekday } from '../lib/dates';
 
-export function TodayPage({ go }: { go: (tab: string) => void }) {
+export function TodayPage({ go, pendingPeople = 0 }: { go: (tab: string) => void; pendingPeople?: number }) {
   const { data, settings, today, fmt } = useReady();
   const [date, setDate] = useState(today);
   const isToday = date === today;
@@ -51,6 +51,22 @@ export function TodayPage({ go }: { go: (tab: string) => void }) {
         <h1 className="text-[clamp(2.6rem,11vw,5rem)] leading-[0.86] font-black text-ink uppercase">{WEEKDAY_LONG[weekday(date)]}</h1>
         <div className="mt-2 font-serif text-3xl text-coral italic md:text-4xl">{fmtDayLong(date)}</div>
       </header>
+
+      {pendingPeople > 0 && (
+        <button
+          type="button"
+          onClick={() => go('settings')}
+          className="mb-5 flex w-full cursor-pointer items-center justify-between gap-3 border-l-2 border-coral bg-coral-soft px-4 py-3 text-left text-sm"
+        >
+          <span>
+            <b>
+              {pendingPeople} {pendingPeople === 1 ? 'person is' : 'people are'}
+            </b>{' '}
+            waiting for your approval.
+          </span>
+          <span className="shrink-0 font-semibold text-ink">Review →</span>
+        </button>
+      )}
 
       <DayEditor date={date} />
 

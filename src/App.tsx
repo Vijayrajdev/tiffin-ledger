@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { useAccessList } from './components/AdminPanel';
 import { cx } from './components/ui';
 import { useApp } from './data/AppContext';
+import { AccessPage } from './pages/AccessPage';
 import { BillsPage } from './pages/BillsPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { PricesPage } from './pages/PricesPage';
@@ -25,7 +27,7 @@ const readTab = (): Tab => {
 };
 
 export function App() {
-  const { phase, data, error, preview, account } = useApp();
+  const { phase, data, error, preview, account, isAdmin } = useApp();
   const [tab, setTab] = useState<Tab>(readTab);
 
   useEffect(() => {
@@ -38,6 +40,8 @@ export function App() {
   }, []);
 
   const keyboard = useKeyboardOpen();
+  const people = useAccessList(isAdmin && phase === 'ready');
+  const pending = people?.filter((p) => p.status === 'pending').length ?? 0;
 
   useReminderTokenRefresh(phase === 'ready' && !preview && !!data.settings?.reminderEnabled, account?.uid);
 
@@ -48,6 +52,7 @@ export function App() {
 
   if (phase === 'loading') return <Splash />;
   if (phase === 'signed-out') return <SignInPage />;
+  if (phase === 'awaiting-access') return <AccessPage />;
   if (!data.settings) return <SetupPage />;
 
   return (
@@ -72,6 +77,9 @@ export function App() {
                 {t.glyph}
               </span>
               <span className="display text-sm font-extrabold tracking-wide uppercase">{t.label}</span>
+              {t.id === 'settings' && pending > 0 && (
+                <span className="tabular ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-coral px-1.5 text-xs font-bold text-night">{pending}</span>
+              )}
             </a>
           ))}
         </nav>
@@ -96,7 +104,7 @@ export function App() {
             </div>
           )}
           <div key={tab}>
-            {tab === 'today' && <TodayPage go={go} />}
+            {tab === 'today' && <TodayPage go={go} pendingPeople={pending} />}
             {tab === 'calendar' && <CalendarPage />}
             {tab === 'bills' && <BillsPage />}
             {tab === 'prices' && <PricesPage />}
@@ -124,7 +132,14 @@ export function App() {
                 aria-current={tab === t.id ? 'page' : undefined}
                 className={cx('relative flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 transition-colors', tab === t.id ? 'text-ink' : 'text-muted')}
               >
-                <span className={cx('text-lg leading-none transition-transform duration-300 ease-spring', tab === t.id && 'scale-110 text-coral')}>{t.glyph}</span>
+                <span className={cx('relative text-lg leading-none transition-transform duration-300 ease-spring', tab === t.id && 'scale-110 text-coral')}>
+                  {t.glyph}
+                  {t.id === 'settings' && pending > 0 && (
+                    <span className="absolute -top-1.5 -right-3 grid h-4 min-w-4 place-items-center rounded-full bg-coral px-1 text-[10px] leading-none font-bold text-night">
+                      {pending}
+                    </span>
+                  )}
+                </span>
                 <span className="text-[10px] font-semibold tracking-wide uppercase">{t.label}</span>
                 <span className={cx('absolute top-0 h-0.5 bg-coral transition-all duration-500 ease-out-expo', tab === t.id ? 'w-8' : 'w-0')} />
               </a>
