@@ -195,9 +195,10 @@ export async function makeBillPdf(bill: PdfBill, settings: Settings): Promise<Bl
     doc.text(clip(doc, value || '—', col - 12), M + col * i, y + 16);
   };
   party('Billed to', settings.kitchenName, 0);
+  if (settings.kitchenUpi) label(`UPI · ${settings.kitchenUpi}`, M, y + 30, INK);
   party('From', settings.customerName, 1);
   party(paid ? 'Paid on' : 'Status', paid ? fmtDayFull(bill.paidOn!) : 'Awaiting payment', 2);
-  y += 36;
+  y += settings.kitchenUpi ? 46 : 36;
 
   // Hero: total + quick stats
   const heroH = 96;

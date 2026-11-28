@@ -66,13 +66,20 @@ export async function sendTestReminder(): Promise<number> {
   return body.sent ?? 0;
 }
 
+/** Show a notification straight away on this device (used by Settings previews). */
+export async function showLocal(title: string, body: string, tag: string): Promise<void> {
+  if (Notification.permission !== 'granted') return;
+  const reg = await navigator.serviceWorker.ready;
+  await reg.showNotification(title, { body, tag, icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', data: { url: '/#today' } });
+}
+
 /** While the app is open, show reminders as normal notifications too. */
 export async function listenForeground(): Promise<() => void> {
   if (!(await isSupported().catch(() => false))) return () => {};
   return onMessage(getMessaging(getFirebaseApp()), async (payload) => {
     const reg = await navigator.serviceWorker.ready;
     const n = payload.notification;
-    if (n?.title) reg.showNotification(n.title, { body: n.body, icon: '/icons/icon-192.png', tag: 'daily-reminder' });
+    if (n?.title) reg.showNotification(n.title, { body: n.body, icon: '/icons/icon-192.png', tag: n.title });
   });
 }
 

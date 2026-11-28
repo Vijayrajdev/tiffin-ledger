@@ -28,7 +28,7 @@ Every payment becomes a PDF bill you can send to the kitchen on WhatsApp, with y
 |:-:|---|---|---|
 | ✦ | **Today** | Tap *Skip · Plain · Egg* for each meal, or cancel the whole day | Bills your usual meals automatically and shows what's due on Friday |
 | ▦ | **Calendar** | Tap any day to change it | Shows plain, egg, skipped, cancelled and paid days at a glance, with month totals |
-| ⁂ | **Bills** | Pick *to this Friday*, *next Friday*, *month end* or any date, and mark it paid | Works out the total, makes the PDF and opens the share sheet |
+| ⁂ | **Bills** | Pick *to this Friday*, *next Friday*, *month end* or any date, then **Pay with UPI** or mark it paid | Works out the total, opens your UPI app with the amount filled in, makes the PDF and opens the share sheet |
 | ⬡ | **Prices** | Change a price and say when it starts | Keeps the old price for earlier days, so past bills never change by accident |
 | ⌘ | **Settings** | Set your usual meals per weekday and a reminder time | Sends a daily nudge and keeps a backup file if you want one |
 
@@ -48,6 +48,9 @@ Every payment becomes a PDF bill you can send to the kitchen on WhatsApp, with y
 
 > [!TIP]
 > When you add a screenshot, **Auto trim** removes the phone's status bar and plain borders. Drag the corners to keep just the amount, date and UPI reference.
+
+> [!NOTE]
+> **Pay with UPI is free.** Add the kitchen's UPI ID in **Settings → Bill details**. On a phone, the button opens GPay, PhonePe, Paytm or any UPI app with the amount and a note filled in; on a laptop it shows a QR code to scan. The money goes straight from your bank to the kitchen's: no gateway, no fees, and Tiffin Ledger never sees your PIN. When you come back, it asks whether the payment went through and marks the bill paid.
 
 <br>
 
@@ -77,16 +80,24 @@ It opens full-screen like a native app, works offline, and syncs when you're bac
 
 <br>
 
-## 05 &nbsp;·&nbsp; Reminders, two ways
+## 05 &nbsp;·&nbsp; Reminders after every meal
 
-| | How | Needs |
-|---|---|---|
-| 🔔 **Push notification** | Shortly after your set time each day it lists today's meals; on Friday it adds *your bill is ready*. Tap it to open Today. | iPhone: the Home Screen app (iOS 16.4+). Android and laptops: any modern browser. |
-| 📅 **Calendar alarm** | **Settings → Add to Calendar** adds a daily alarm plus a Friday payday alarm to your phone's calendar. | Nothing. No server, no permissions. |
+Each reminder has its own switch, time and **Preview** button in **Settings → Reminders**:
 
-Push reminders come from a tiny Vercel function ([`api/reminders.ts`](api/reminders.ts)), triggered every 10 minutes by a free
-GitHub Actions schedule ([`.github/workflows/reminders.yml`](.github/workflows/reminders.yml)) and delivered by Firebase Cloud Messaging.
-Everything stays on free plans.
+| | Default | It says… |
+|:-:|---|---|
+| ◐ **Breakfast** | 09:30 | *Breakfast · did it arrive?* Breakfast · ₹40 is on today's bill. Skipped it? Tap to cancel. |
+| ● **Lunch** | 14:00 | *Lunch · did it arrive?* Lunch (egg) · ₹100 is on today's bill… |
+| ◑ **Dinner** | 21:00 | *Dinner · did it arrive?* … |
+| ✦ **End of day** | off | One summary of all three meals |
+| ⁂ **Friday payday** | 10:00 | *Payday · settle your tiffin bill* |
+
+The meal and price are read from your ledger when the reminder is sent. With **Only for meals I'm having** on, a skipped or cancelled meal stays quiet.
+
+- **Push notifications** come from a small Vercel function ([`api/reminders.ts`](api/reminders.ts)), run every 10 minutes by a free GitHub Actions schedule ([`.github/workflows/reminders.yml`](.github/workflows/reminders.yml)) and delivered by Firebase Cloud Messaging. On iPhone, use the Home Screen app (iOS 16.4+).
+- **Calendar alarms:** **Add to Calendar** puts the same reminders into your phone's calendar. No server or permissions needed.
+
+The schedule and wording live in [`api/_lib/plan.ts`](api/_lib/plan.ts), shared by the server and the Settings previews, and are covered by tests.
 
 <br>
 
@@ -192,6 +203,12 @@ On a computer the PDF downloads; on phones it opens the share sheet. If the butt
 <summary><b>I signed in but it says "Almost there".</b></summary>
 <br>
 New accounts need the admin's approval. Leave the page open: it opens the app by itself as soon as you're approved.
+</details>
+
+<details>
+<summary><b>My UPI app refused the payment from the link.</b></summary>
+<br>
+Some UPI apps limit link payments to personal UPI IDs. Use <b>Show QR</b> and scan it from the UPI app, or pay as usual and tap <b>Mark as paid</b>.
 </details>
 
 <details>

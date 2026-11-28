@@ -1,25 +1,26 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { adminApp } from './admin.js';
+import { MEAL_KINDS, dueKinds, messageFor, prefsOf, type Choice, type DayInfo, type MealKind, type ReminderKind, type ReminderPrefs } from './plan.js';
 
-type MealKey = 'breakfast' | 'lunch' | 'dinner';
-type MealChoice = 'none' | 'plain' | 'egg';
-type DayMeals = Record<MealKey, MealChoice>;
+type DayMeals = Record<MealKind, Choice>;
 
 interface UserSettings {
   reminderEnabled?: boolean;
   reminderTime?: string;
+  reminders?: Partial<ReminderPrefs>;
+  reminderLog?: Partial<Record<ReminderKind, string>>;
   timezone?: string;
-  lastReminderDate?: string;
   startDate?: string;
+  currency?: string;
   templates?: { effectiveFrom: string; template: DayMeals[] }[];
 }
 
-/**
- * How late a reminder may still go out. The scheduler (GitHub Actions) can run several
- * minutes late, so anything inside this window after the set time counts as "now".
- */
-const WINDOW_MINUTES = 120;
+interface PriceVersion {
+  effectiveFrom: string;
+  createdAt?: number;
+  prices: Record<MealKind, { plain: number; egg: number }>;
+}
 
 /** Local date, minutes since midnight and weekday (0 = Sunday) in a time zone. */
 export function localNow(timeZone: string, now = new Date()) {
@@ -44,29 +45,27 @@ export function localNow(timeZone: string, now = new Date()) {
   };
 }
 
-const toMinutes = (hhmm: string) => {
-  const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-};
-
-async function todaysMessage(uid: string, s: UserSettings, date: string, weekday: number) {
+/** Today's meals and prices for one person, as the reminder wording needs them. */
+async function dayInfo(uid: string, s: UserSettings, date: string, weekday: number, needPrices: boolean): Promise<DayInfo> {
   const db = getFirestore(adminApp());
   const day = (await db.doc(`users/${uid}/days/${date}`).get()).data() as { cancelled?: boolean; meals?: Partial<DayMeals> } | undefined;
-  const friday = weekday === 5;
-  if (day?.cancelled) return { title: 'Today is marked as cancelled', body: 'Tap to check that’s still right.' };
   const versions = [...(s.templates ?? [])].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1));
   const template = (versions.find((v) => v.effectiveFrom <= date) ?? versions[versions.length - 1])?.template;
   const usual: DayMeals = template?.[weekday] ?? { breakfast: 'none', lunch: 'none', dinner: 'none' };
   const meals: DayMeals = { ...usual, ...(day?.meals ?? {}) };
-  const names: Record<MealKey, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
-  const list = (Object.keys(names) as MealKey[]).filter((k) => meals[k] !== 'none').map((k) => `${names[k]}${meals[k] === 'egg' ? ' (egg)' : ''}`);
-  return {
-    title: friday ? 'Payday · check today’s meals' : 'Did you have all your meals today?',
-    body: `${list.length ? list.join(' · ') : 'No meals'}. Tap to cancel anything you skipped.${friday ? ' Your bill is ready to settle.' : ''}`,
-  };
+  let price: DayInfo['price'];
+  if (needPrices) {
+    const snap = await db.collection(`users/${uid}/prices`).get();
+    const v = snap.docs
+      .map((d) => d.data() as PriceVersion)
+      .filter((p) => p.effectiveFrom <= date)
+      .sort((a, b) => (a.effectiveFrom === b.effectiveFrom ? (b.createdAt ?? 0) - (a.createdAt ?? 0) : a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0];
+    if (v) price = Object.fromEntries(MEAL_KINDS.map((k) => [k, meals[k] === 'none' ? 0 : v.prices[k]?.[meals[k] as 'plain' | 'egg'] ?? 0]));
+  }
+  return { cancelled: !!day?.cancelled, meals, price, currency: s.currency || '₹', weekday };
 }
 
-export async function sendToUser(uid: string, title: string, body: string, appUrl: string, hash = '#today'): Promise<number> {
+export async function sendToUser(uid: string, title: string, body: string, appUrl: string, hash = '#today', tag = 'tiffin-ledger'): Promise<number> {
   const db = getFirestore(adminApp());
   const snap = await db.collection(`users/${uid}/tokens`).get();
   const tokens = snap.docs.map((d) => d.id);
@@ -74,7 +73,7 @@ export async function sendToUser(uid: string, title: string, body: string, appUr
   const res = await getMessaging(adminApp()).sendEachForMulticast({
     tokens,
     webpush: {
-      notification: { title, body, icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', tag: 'daily-reminder' },
+      notification: { title, body, icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', tag },
       fcmOptions: { link: `${appUrl.replace(/\/$/, '')}/${hash}` },
     },
   });
@@ -86,33 +85,39 @@ export async function sendToUser(uid: string, title: string, body: string, appUr
   return res.successCount;
 }
 
-/** Send today's reminder to everyone whose reminder time has passed and who hasn't had one today. */
+/** Send every reminder that's due right now (breakfast, lunch, dinner, end of day, Friday payday). */
 export async function runDueReminders(appUrl: string, now = new Date()) {
   const db = getFirestore(adminApp());
   const users = await db.collection('users').where('reminderEnabled', '==', true).get();
-  const results: { uid: string; sent: number }[] = [];
+  const results: { uid: string; kind: ReminderKind; sent: number }[] = [];
   await Promise.all(
     users.docs.map(async (doc) => {
       const s = doc.data() as UserSettings;
-      if (!s.reminderTime) return;
       const local = localNow(s.timezone || 'Asia/Kolkata', now);
-      const due = toMinutes(s.reminderTime);
-      if (local.minutes < due || local.minutes >= due + WINDOW_MINUTES) return;
-      if (s.lastReminderDate === local.date) return;
       if (s.startDate && local.date < s.startDate) return;
+      const prefs = prefsOf(s);
+      const due = dueKinds(prefs, local, s.reminderLog);
+      if (!due.length) return;
       // Only people an admin has approved (and not revoked) get reminders.
       const access = (await db.doc(`access/${doc.id}`).get()).data() as { status?: string } | undefined;
       if (access?.status !== 'approved') return;
-      // Claim today's reminder first so overlapping runs can't send it twice.
+
+      // Claim these reminders first so overlapping runs can't send them twice.
       const claimed = await db.runTransaction(async (tx) => {
         const fresh = (await tx.get(doc.ref)).data() as UserSettings | undefined;
-        if (fresh?.lastReminderDate === local.date) return false;
-        tx.update(doc.ref, { lastReminderDate: local.date });
-        return true;
+        const mine = due.filter((k) => fresh?.reminderLog?.[k] !== local.date);
+        if (mine.length) tx.update(doc.ref, Object.fromEntries(mine.map((k) => [`reminderLog.${k}`, local.date])));
+        return mine;
       });
-      if (!claimed) return;
-      const { title, body } = await todaysMessage(doc.id, s, local.date, local.weekday);
-      results.push({ uid: doc.id.slice(0, 6), sent: await sendToUser(doc.id, title, body, appUrl) });
+      if (!claimed.length) return;
+
+      const info = await dayInfo(doc.id, s, local.date, local.weekday, claimed.some((k) => (MEAL_KINDS as string[]).includes(k)));
+      for (const kind of claimed) {
+        const msg = messageFor(kind, info, prefs);
+        if (!msg) continue; // e.g. a meal you're not having today
+        const sent = await sendToUser(doc.id, msg.title, msg.body, appUrl, '#today', `tl-${kind}`);
+        results.push({ uid: doc.id.slice(0, 6), kind, sent });
+      }
     }),
   );
   return { checked: users.size, sent: results };

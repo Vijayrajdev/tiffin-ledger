@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PdfButton, type PdfJob } from '../components/PdfButton';
 import { ProofPicker } from '../components/ProofPicker';
+import { UpiPay } from '../components/UpiPay';
 import { Button, Card, Field, Label, Modal, Notice, PageTitle, Stat, cx, inputCls } from '../components/ui';
 import { useReady } from '../data/AppContext';
 import { newId } from '../data/store';
@@ -28,7 +29,7 @@ async function job(bill: PdfBill, settings: Settings, fmt: (n: number) => string
   return { blob, filename: billFileName(bill), text: `${bill.title} · ${fmtRange(bill.from, bill.to)} · ${fmt(bill.total)}` };
 }
 
-export function BillsPage() {
+export function BillsPage({ go }: { go?: (tab: string) => void }) {
   const { data, settings, store, today, fmt } = useReady();
   const from = unpaidFrom(settings, data.payments);
   const presets = useMemo(() => periodPresets(from, today), [from, today]);
@@ -168,16 +169,37 @@ export function BillsPage() {
           {draft && (
             <>
               <BillSummary draft={draft} />
-              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start sm:justify-end">
                 <PdfButton
                   label="Share draft PDF"
                   version={`${draft.from}|${draft.to}|${draft.total}|${note}|${proofs.map((p) => p.id).join()}`}
                   make={() => job(draftPdf(draft), settings, fmt)}
                 />
-                <Button variant="coral" size="lg" disabled={draft.lines.length === 0} onClick={() => setConfirming(true)}>
+                <Button
+                  variant={settings.kitchenUpi ? 'ink' : 'coral'}
+                  size="lg"
+                  disabled={draft.lines.length === 0}
+                  onClick={() => setConfirming(true)}
+                >
                   ✓ Mark {fmt(draft.total)} as paid
                 </Button>
+                {draft.lines.length > 0 && settings.kitchenUpi && (
+                  <UpiPay
+                    amount={draft.total}
+                    note={`Tiffin bill ${fmtRange(draft.from, draft.to)}`}
+                    onPaid={() => {
+                      setNote((n) => n || `Paid by UPI to ${settings.kitchenUpi}`);
+                      setPaidOn(today);
+                      setConfirming(true);
+                    }}
+                  />
+                )}
               </div>
+              {!settings.kitchenUpi && (
+                <div className="text-right">
+                  <UpiPay amount={draft.total} note="" onPaid={() => {}} go={go} />
+                </div>
+              )}
             </>
           )}
         </div>

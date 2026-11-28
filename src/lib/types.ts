@@ -42,11 +42,15 @@ export interface DayOverride {
   note?: string;
 }
 
+import type { ReminderKind, ReminderPrefs } from '../../api/_lib/plan';
+
 export type ThemePref = 'system' | 'light' | 'dark';
 
 export interface Settings {
   customerName: string;
   kitchenName: string;
+  /** Kitchen's UPI ID (VPA), for "Pay with UPI". Optional. */
+  kitchenUpi?: string;
   startDate: string; // first billable day
   currency: string;
   templates: TemplateVersion[];
@@ -54,7 +58,11 @@ export interface Settings {
   reminderTime: string; // HH:mm, local to `timezone`
   timezone: string; // IANA, e.g. Asia/Kolkata
   theme: ThemePref;
-  lastReminderDate?: string; // written by the reminder function
+  lastReminderDate?: string; // legacy
+  /** Which reminders to send and when (see api/_lib/plan.ts). */
+  reminders?: ReminderPrefs;
+  /** Date each reminder was last sent, written by the server. */
+  reminderLog?: Partial<Record<ReminderKind, string>>;
 }
 
 export interface BillLine {

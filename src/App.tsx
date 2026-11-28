@@ -106,7 +106,7 @@ export function App() {
           <div key={tab}>
             {tab === 'today' && <TodayPage go={go} pendingPeople={pending} />}
             {tab === 'calendar' && <CalendarPage />}
-            {tab === 'bills' && <BillsPage />}
+            {tab === 'bills' && <BillsPage go={go} />}
             {tab === 'prices' && <PricesPage />}
             {tab === 'settings' && (
               <Suspense fallback={null}>

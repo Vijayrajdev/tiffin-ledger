@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { AdminPanel } from '../components/AdminPanel';
+import { RemindersPanel } from '../components/RemindersPanel';
 import { TemplateEditor } from '../components/TemplateEditor';
-import { Button, Card, Field, Label, Notice, PageTitle, Segmented, Toggle, inputCls } from '../components/ui';
+import { Button, Card, Field, Notice, PageTitle, Segmented, inputCls } from '../components/ui';
 import { useReady } from '../data/AppContext';
 import { PLAN_LABEL } from '../data/access';
 import { isFirebaseConfigured } from '../firebase';
 import { templateFor, withTemplate } from '../lib/billing';
 import { fmtDayFull } from '../lib/dates';
 import { downloadBlob } from '../lib/pdf';
-import type { PushStatus } from '../lib/push';
 import type { AppData, Settings, ThemePref } from '../lib/types';
 
 export function SettingsPage() {
@@ -22,7 +22,7 @@ export function SettingsPage() {
         <AdminPanel />
         <ProfileSection />
         <UsualMealsSection />
-        <ReminderSection />
+        <RemindersPanel />
 
         <Card className="p-5 md:p-6">
           <SectionHead title="Appearance" />
@@ -113,6 +113,7 @@ function ProfileSection() {
         <Field label="Currency symbol">
           <BlurInput value={settings.currency} maxLength={4} onCommit={(currency) => save({ currency: currency || '₹' })} />
         </Field>
+        <UpiField value={settings.kitchenUpi ?? ''} onCommit={(kitchenUpi) => save({ kitchenUpi })} />
       </div>
     </Card>
   );
@@ -157,132 +158,6 @@ function UsualMealsSection() {
   );
 }
 
-function ReminderSection() {
-  const { settings, store, account, preview } = useReady();
-  const [status, setStatus] = useState<PushStatus | 'loading'>('loading');
-  const [msg, setMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const push = useRef<typeof import('../lib/push') | null>(null);
-
-  useEffect(() => {
-    if (preview || !isFirebaseConfigured) {
-      setStatus('unsupported');
-      return;
-    }
-    import('../lib/push').then(async (m) => {
-      push.current = m;
-      setStatus(await m.pushStatus());
-    });
-  }, [preview]);
-
-  async function toggle(on: boolean) {
-    setMsg(null);
-    const m = push.current;
-    if (!m || !account) return;
-    setBusy(true);
-    try {
-      if (on) {
-        const granted = await m.enablePush(account.uid);
-        setStatus(await m.pushStatus());
-        if (!granted) {
-          setMsg('Notifications are blocked. Allow them for this site in your browser or phone settings, then try again.');
-          return;
-        }
-        await store.saveSettings({ reminderEnabled: true, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-      } else {
-        await m.disablePush(account.uid);
-        await store.saveSettings({ reminderEnabled: false });
-      }
-    } catch (e) {
-      setMsg(`Couldn't set up notifications: ${(e as Error).message}`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function test() {
-    setMsg(null);
-    setBusy(true);
-    try {
-      const sent = await push.current!.sendTestReminder();
-      setMsg(sent ? `Test sent to ${sent} device${sent === 1 ? '' : 's'}.` : 'No devices registered yet. Turn reminders off and on again.');
-    } catch (e) {
-      setMsg(`Test failed: ${(e as Error).message}`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const canToggle = status === 'default' || status === 'granted' || (status === 'denied' && settings.reminderEnabled);
-
-  return (
-    <Card className="p-5 md:p-6">
-      <SectionHead title="Daily reminder" sub="A push notification at a set time to check today's meals." />
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-        <div className="flex items-center gap-3">
-          <Toggle
-            checked={settings.reminderEnabled && status === 'granted'}
-            disabled={!canToggle || busy}
-            onChange={toggle}
-            label="Daily reminder"
-          />
-          <span className="text-sm font-semibold">{settings.reminderEnabled && status === 'granted' ? 'On' : 'Off'}</span>
-        </div>
-        <label className="flex items-center gap-3">
-          <Label>Time</Label>
-          <input
-            type="time"
-            className={`${inputCls} w-36`}
-            value={settings.reminderTime}
-            onChange={(e) => e.target.value && void store.saveSettings({ reminderTime: e.target.value, lastReminderDate: '' })}
-          />
-        </label>
-        <span className="text-xs text-muted">{settings.timezone}</span>
-        {status === 'granted' && settings.reminderEnabled && (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={test}>
-            Send a test
-          </Button>
-        )}
-      </div>
-      <div className="mt-4 space-y-3">
-        {status === 'needs-install' && (
-          <Notice>
-            On iPhone and iPad, reminders need the app on your Home Screen. In Safari, tap <b>Share</b> then <b>Add to Home Screen</b>, open
-            Tiffin Ledger from there, and come back here.
-          </Notice>
-        )}
-        {status === 'no-sw' && <Notice>Reminders work in the installed or deployed app, not the development server.</Notice>}
-        {status === 'unsupported' && (
-          <Notice>
-            {preview || !isFirebaseConfigured
-              ? 'Reminders need Firebase. They switch on once the app is connected and you sign in with Google.'
-              : "This browser can't receive push notifications. Try Chrome, Edge, Firefox, or Safari on a Mac."}
-          </Notice>
-        )}
-        {status === 'denied' && <Notice tone="coral">Notifications are blocked for this site. Allow them in your browser settings to get reminders.</Notice>}
-        {msg && <Notice tone="coral">{msg}</Notice>}
-        <p className="text-xs text-muted">Each device you turn this on for gets its own reminder.</p>
-      </div>
-
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold">Or use your phone’s Calendar</div>
-          <p className="text-xs text-muted">
-            Adds a daily alarm at {settings.reminderTime} plus a Friday payday alarm. Works on any phone, even without notifications.
-          </p>
-        </div>
-        <a
-          href={`/api/calendar?time=${encodeURIComponent(settings.reminderTime)}`}
-          target="_blank"
-          rel="noopener"
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line px-5 text-sm font-semibold transition-colors hover:border-ink hover:text-ink"
-        >
-          ▦ Add to Calendar
-        </a>
-      </div>
-    </Card>
-  );
-}
 
 function BackupSection({ data, today }: { data: AppData; today: string }) {
   const { store, preview } = useReady();
@@ -340,6 +215,46 @@ function BackupSection({ data, today }: { data: AppData; today: string }) {
         </div>
       )}
     </Card>
+  );
+}
+
+function UpiField({ value, onCommit }: { value: string; onCommit: (v: string) => void }) {
+  const [v, setV] = useState(value);
+  const [bad, setBad] = useState(false);
+  useEffect(() => setV(value), [value]);
+  return (
+    <Field
+      label="Kitchen UPI ID (optional)"
+      hint={
+        bad ? (
+          <span className="text-coral-deep">That doesn't look like a UPI ID. It should look like name@bank, e.g. ammaskitchen@okaxis.</span>
+        ) : (
+          'Adds a "Pay with UPI" button to Bills that opens GPay, PhonePe or Paytm with the amount filled in. Free, straight to the kitchen.'
+        )
+      }
+    >
+      <input
+        className={inputCls}
+        value={v}
+        inputMode="email"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder="kitchen@okaxis"
+        onChange={(e) => {
+          setV(e.target.value);
+          setBad(false);
+        }}
+        onBlur={async () => {
+          const t = v.trim();
+          if (t === value) return;
+          const { isValidUpiId } = await import('../lib/upi');
+          if (t && !isValidUpiId(t)) return setBad(true);
+          onCommit(t);
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      />
+    </Field>
   );
 }
 
