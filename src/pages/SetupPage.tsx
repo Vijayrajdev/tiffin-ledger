@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PaydayPicker } from '../components/PaydayPicker';
 import { PriceInputs } from '../components/PriceInputs';
 import { TemplateEditor } from '../components/TemplateEditor';
 import { Button, Card, Field, Kicker, Notice, inputCls } from '../components/ui';
@@ -14,6 +15,7 @@ export function SetupPage() {
   const [kitchenName, setKitchenName] = useState('');
   const [startDate, setStartDate] = useState(today);
   const [currency, setCurrency] = useState('₹');
+  const [payday, setPayday] = useState(5);
   const [prices, setPrices] = useState<PriceSet>(emptyPriceSet());
   const [template, setTemplate] = useState(defaultTemplate());
   const [saving, setSaving] = useState(false);
@@ -31,6 +33,7 @@ export function SetupPage() {
         customerName: customerName.trim(),
         kitchenName: kitchenName.trim(),
         startDate,
+        payday,
         currency: currency.trim() || '₹',
         templates: [{ effectiveFrom: startDate, template }],
         reminderEnabled: false,
@@ -62,12 +65,15 @@ export function SetupPage() {
             <Field label="Kitchen name">
               <input className={inputCls} value={kitchenName} onChange={(e) => setKitchenName(e.target.value)} placeholder="e.g. Amma's Kitchen" />
             </Field>
-            <Field label="Billing starts on" hint="The first day you pay for. Bills run from here, usually to a Friday.">
+            <Field label="Billing starts on" hint="The first day you pay for. Bills run from here to your payday.">
               <input type="date" className={inputCls} value={startDate} onChange={(e) => setStartDate(e.target.value || today)} />
             </Field>
             <Field label="Currency symbol">
               <input className={inputCls} value={currency} maxLength={4} onChange={(e) => setCurrency(e.target.value)} />
             </Field>
+            <div className="sm:col-span-2">
+              <PaydayPicker value={payday} onChange={setPayday} />
+            </div>
           </div>
         </Step>
 
@@ -80,7 +86,7 @@ export function SetupPage() {
           <p className="mb-4 text-sm text-muted">
             These are billed every day unless you cancel. Tap a cell to switch between Skip, Plain and Egg. Tap a column heading to set every day at once.
           </p>
-          <TemplateEditor value={template} onChange={setTemplate} />
+          <TemplateEditor value={template} onChange={setTemplate} payday={payday} />
         </Step>
 
         {!ok && <Notice>Add your name, the kitchen's name and at least one price to continue.</Notice>}

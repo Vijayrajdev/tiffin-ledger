@@ -23,9 +23,12 @@ describe('reminder schedule', () => {
     expect(dueKinds(p, at('11:30'))).toEqual([]); // breakfast window (90 min) has passed
   });
 
-  it('sends payday only on Fridays', () => {
+  it('sends payday only on your payday (Friday by default)', () => {
     expect(dueKinds(DEFAULT_PREFS, at('10:05', 3))).toEqual(['breakfast']);
     expect(dueKinds(DEFAULT_PREFS, at('10:05', 5))).toEqual(['breakfast', 'payday']);
+    expect(dueKinds(DEFAULT_PREFS, at('10:05', 5), {}, 1)).toEqual(['breakfast']);
+    expect(dueKinds(DEFAULT_PREFS, at('10:05', 1), {}, 1)).toEqual(['breakfast', 'payday']);
+    expect(messageFor('payday', { ...day, payday: 1 }, DEFAULT_PREFS)?.body).toMatch(/^It’s Monday\./);
   });
 
   it('keeps an old single daily reminder time', () => {

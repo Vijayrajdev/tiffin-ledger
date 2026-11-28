@@ -6,7 +6,7 @@ const ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first
 const NEXT: Record<MealChoice, MealChoice> = { none: 'plain', plain: 'egg', egg: 'none' };
 
 /** Tap a cell to cycle Skip → Plain → Egg. */
-export function TemplateEditor({ value, onChange }: { value: WeekTemplate; onChange: (v: WeekTemplate) => void }) {
+export function TemplateEditor({ value, onChange, payday = 5 }: { value: WeekTemplate; onChange: (v: WeekTemplate) => void; payday?: number }) {
   const set = (day: number, meal: (typeof MEALS)[number], choice: MealChoice) =>
     onChange(value.map((d, i) => (i === day ? { ...d, [meal]: choice } : d)));
 
@@ -27,14 +27,14 @@ export function TemplateEditor({ value, onChange }: { value: WeekTemplate; onCha
             type="button"
             onClick={() => setColumn(m)}
             title={`Set ${MEAL_LABEL[m]} for every day`}
-            className="label cursor-pointer border-r border-b border-line px-2 py-2 text-left text-ink hover:text-coral-deep"
+            className="label min-w-0 cursor-pointer border-r border-b border-line px-2 py-2 text-left tracking-[0.1em] whitespace-nowrap text-ink hover:text-coral-deep sm:tracking-[0.22em]"
           >
             {MEAL_LABEL[m]} ↓
           </button>
         ))}
         {ORDER.map((day) => (
           <div key={day} className="contents">
-            <div className={cx('flex items-center border-r border-b border-line px-3 text-sm font-semibold', day === 5 && 'text-coral-deep')}>
+            <div className={cx('flex items-center border-r border-b border-line px-3 text-sm font-semibold', day === payday && 'text-coral-deep')}>
               <span className="sm:hidden">{WEEKDAY_SHORT[day]}</span>
               <span className="hidden sm:inline">{WEEKDAY_LONG[day]}</span>
             </div>

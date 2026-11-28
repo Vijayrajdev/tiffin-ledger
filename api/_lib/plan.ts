@@ -18,7 +18,7 @@ export interface ReminderPrefs {
   dinner: ReminderRule;
   /** End-of-day summary of all three meals. */
   daily: ReminderRule;
-  /** Fridays only. */
+  /** On your payday only (Friday unless you chose another day). */
   payday: ReminderRule;
   /** Skip a meal's reminder when that meal (or the whole day) is off. */
   onlyMeals: boolean;
@@ -32,7 +32,7 @@ export const REMINDER_INFO: Record<ReminderKind, { label: string; hint: string }
   lunch: { label: 'Lunch', hint: 'After lunch usually arrives' },
   dinner: { label: 'Dinner', hint: 'After dinner usually arrives' },
   daily: { label: 'End of day', hint: 'One summary of all three meals' },
-  payday: { label: 'Friday payday', hint: 'Fridays only: time to settle the bill' },
+  payday: { label: 'Payday', hint: 'Once a week: time to settle the bill' },
 };
 
 export const DEFAULT_PREFS: ReminderPrefs = {
@@ -58,6 +58,8 @@ export function prefsOf(s: { reminders?: Partial<ReminderPrefs>; reminderTime?: 
   };
 }
 
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 export const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
@@ -71,12 +73,13 @@ export function dueKinds(
   prefs: ReminderPrefs,
   local: { date: string; minutes: number; weekday: number },
   log: Partial<Record<ReminderKind, string>> = {},
+  payday = 5,
   windowMin = 90,
 ): ReminderKind[] {
   return REMINDER_KINDS.filter((k) => {
     const rule = prefs[k];
     if (!rule.on || log[k] === local.date) return false;
-    if (k === 'payday' && local.weekday !== 5) return false;
+    if (k === 'payday' && local.weekday !== payday) return false;
     const due = toMinutes(rule.time);
     return local.minutes >= due && local.minutes < due + windowMin;
   });
@@ -91,6 +94,8 @@ export interface DayInfo {
   price?: Partial<Record<MealKind, number>>;
   currency?: string;
   weekday: number;
+  /** Payday weekday, 0 = Sunday … 6 = Saturday (Friday if unset). */
+  payday?: number;
 }
 
 const money = (n: number, cur = '₹') => `${cur}${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(n)}`;
@@ -98,15 +103,18 @@ const money = (n: number, cur = '₹') => `${cur}${new Intl.NumberFormat('en-IN'
 /** The notification for a reminder, or null if it shouldn't be sent today. */
 export function messageFor(kind: ReminderKind, day: DayInfo, prefs: ReminderPrefs): { title: string; body: string } | null {
   if (kind === 'payday') {
-    return { title: 'Payday · settle your tiffin bill', body: 'It’s Friday. Tap to make this week’s bill and share the PDF with the kitchen.' };
+    return {
+      title: 'Payday · settle your tiffin bill',
+      body: `It’s ${WEEKDAYS[day.payday ?? 5]}. Tap to make this week’s bill and share the PDF with the kitchen.`,
+    };
   }
   if (kind === 'daily') {
     if (day.cancelled) return { title: 'Today is marked as cancelled', body: 'Tap to check that’s still right.' };
     const list = MEAL_KINDS.filter((k) => day.meals[k] !== 'none').map((k) => `${MEAL_NAME[k]}${day.meals[k] === 'egg' ? ' (egg)' : ''}`);
-    const friday = day.weekday === 5;
+    const isPayday = day.weekday === (day.payday ?? 5);
     return {
-      title: friday ? 'Payday · check today’s meals' : 'Did you have all your meals today?',
-      body: `${list.length ? list.join(' · ') : 'No meals'}. Tap to cancel anything you skipped.${friday ? ' Your bill is ready to settle.' : ''}`,
+      title: isPayday ? 'Payday · check today’s meals' : 'Did you have all your meals today?',
+      body: `${list.length ? list.join(' · ') : 'No meals'}. Tap to cancel anything you skipped.${isPayday ? ' Your bill is ready to settle.' : ''}`,
     };
   }
   const choice = day.cancelled ? 'none' : day.meals[kind];

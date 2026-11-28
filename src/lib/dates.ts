@@ -40,10 +40,14 @@ export function eachDay(from: string, to: string): string[] {
 export const maxISO = (a: string, b: string) => (a > b ? a : b);
 export const minISO = (a: string, b: string) => (a < b ? a : b);
 
+/** The given weekday (0 = Sunday … 6 = Saturday) on or after a date. */
+export function weekdayOnOrAfter(iso: string, wd: number): string {
+  return addDays(iso, (wd - weekday(iso) + 7) % 7);
+}
+
 /** The Friday on or after the given date. */
 export function fridayOnOrAfter(iso: string): string {
-  const diff = (5 - weekday(iso) + 7) % 7;
-  return addDays(iso, diff);
+  return weekdayOnOrAfter(iso, 5);
 }
 
 export function endOfMonth(iso: string): string {

@@ -13,7 +13,7 @@
 <h3 align="center"><i>Pay for what you ate. Nothing more.</i></h3>
 
 Tiffin Ledger keeps the bill for a cloud-kitchen meal subscription. Set your usual breakfast, lunch and dinner once
-(plain or with egg), cancel only what you skip, and settle up on Friday: one week, two weeks or a whole month at a time.
+(plain or with egg), cancel only what you skip, and settle up on payday (Friday, or any day you choose): one week, two weeks or a whole month at a time.
 Every payment becomes a PDF bill you can send to the kitchen on WhatsApp, with your payment screenshot attached.
 
 <p align="center">
@@ -28,9 +28,9 @@ Every payment becomes a PDF bill you can send to the kitchen on WhatsApp, with y
 |:-:|---|---|---|
 | ✦ | **Today** | Tap *Skip · Plain · Egg* for each meal, or cancel the whole day | Bills your usual meals automatically and shows what's due on Friday |
 | ▦ | **Calendar** | Tap any day to change it | Shows plain, egg, skipped, cancelled and paid days at a glance, with month totals |
-| ⁂ | **Bills** | Pick *to this Friday*, *next Friday*, *month end* or any date, then **Pay with UPI** or mark it paid | Works out the total, opens your UPI app with the amount filled in, makes the PDF and opens the share sheet |
+| ⁂ | **Bills** | Pick *to this payday*, *next payday*, *month end* or any date, then **Pay with UPI** or mark it paid | Works out the total, opens your UPI app with the amount filled in, makes the PDF and opens the share sheet |
 | ⬡ | **Prices** | Change a price and say when it starts | Keeps the old price for earlier days, so past bills never change by accident |
-| ⌘ | **Settings** | Set your usual meals per weekday and a reminder time | Sends a daily nudge and keeps a backup file if you want one |
+| ⌘ | **Settings** | Set your payday, usual meals per weekday and reminder times | Sends a daily nudge and keeps a backup file if you want one |
 
 <br>
 
@@ -43,7 +43,7 @@ Every payment becomes a PDF bill you can send to the kitchen on WhatsApp, with y
 - An ink-blue header with the dates in large type and a **PAID** stamp
 - The total with days, meals, cancellations and the average per day
 - **What you had, by meal**, with a separate line whenever a price changed mid-period
-- **Day by day**: every date with plain/egg tags, cancelled days, your notes and a subtotal for each Friday week
+- **Day by day**: every date with plain/egg tags, cancelled days, your notes and a subtotal for each week ending on payday
 - **Payment proof**: your UPI screenshot, cropped to the part that matters, on the last page
 
 > [!TIP]
@@ -90,7 +90,7 @@ Each reminder has its own switch, time and **Preview** button in **Settings → 
 | ● **Lunch** | 14:00 | *Lunch · did it arrive?* Lunch (egg) · ₹100 is on today's bill… |
 | ◑ **Dinner** | 21:00 | *Dinner · did it arrive?* … |
 | ✦ **End of day** | off | One summary of all three meals |
-| ⁂ **Friday payday** | 10:00 | *Payday · settle your tiffin bill* |
+| ⁂ **Payday** | 10:00 | *Payday · settle your tiffin bill* (on your payday: Friday, or the day you choose) |
 
 The meal and price are read from your ledger when the reminder is sent. With **Only for meals I'm having** on, a skipped or cancelled meal stays quiet.
 

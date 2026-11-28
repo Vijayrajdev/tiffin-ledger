@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { REMINDER_INFO, REMINDER_KINDS, messageFor, prefsOf, type ReminderKind, type ReminderPrefs } from '../../api/_lib/plan';
 import { useReady } from '../data/AppContext';
 import { isFirebaseConfigured } from '../firebase';
-import { lineFor } from '../lib/billing';
-import { weekday } from '../lib/dates';
+import { lineFor, paydayOf } from '../lib/billing';
+import { WEEKDAY_LONG, weekday } from '../lib/dates';
 import type { PushStatus } from '../lib/push';
 import { Button, Card, Notice, Toggle, cx } from './ui';
 
@@ -13,6 +13,7 @@ const GLYPH: Record<ReminderKind, string> = { breakfast: '◐', lunch: '●', di
 export function RemindersPanel() {
   const { settings, store, account, preview, data, today } = useReady();
   const prefs = prefsOf(settings);
+  const payday = paydayOf(settings);
   const [status, setStatus] = useState<PushStatus | 'loading'>('loading');
   const [registered, setRegistered] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'ink' | 'coral'; text: string } | null>(null);
@@ -97,7 +98,7 @@ export function RemindersPanel() {
     const line = lineFor(today, data, settings);
     const m = messageFor(
       kind,
-      { cancelled: line.cancelled, meals: line.meals, price: line.amounts, currency: settings.currency, weekday: kind === 'payday' ? 5 : weekday(today) },
+      { cancelled: line.cancelled, meals: line.meals, price: line.amounts, currency: settings.currency, weekday: kind === 'payday' ? payday : weekday(today), payday },
       prefs,
     ) ?? {
       title: `No ${REMINDER_INFO[kind].label.toLowerCase()} reminder today`,
@@ -108,7 +109,7 @@ export function RemindersPanel() {
   }
 
   const onKinds = REMINDER_KINDS.filter((k) => prefs[k].on);
-  const calendarHref = `/api/calendar?r=${onKinds.map((k) => `${k}@${prefs[k].time}`).join(',')}`;
+  const calendarHref = `/api/calendar?r=${onKinds.map((k) => `${k}@${prefs[k].time}`).join(',')}&p=${payday}`;
 
   return (
     <Card className="overflow-hidden">
@@ -198,7 +199,7 @@ export function RemindersPanel() {
                     className="tabular h-10 w-[7.5rem] rounded-full border border-line bg-paper px-4 text-center text-base font-semibold text-ink outline-none focus:border-ink"
                   />
                 </label>
-                {kind === 'payday' && <span className="label text-coral-deep">Fridays</span>}
+                {kind === 'payday' && <span className="label text-coral-deep">{WEEKDAY_LONG[payday]}s</span>}
                 <button
                   type="button"
                   onClick={() => previewOf(kind)}

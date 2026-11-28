@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { DayEditor } from '../components/DayEditor';
 import { Button, Kicker, Stat } from '../components/ui';
 import { useReady } from '../data/AppContext';
-import { buildLines, draftBill, sumLines, unpaidFrom } from '../lib/billing';
-import { WEEKDAY_LONG, addDays, daysBetween, fmtDay, fmtDayLong, fridayOnOrAfter, weekday } from '../lib/dates';
+import { buildLines, draftBill, paydayOf, sumLines, unpaidFrom } from '../lib/billing';
+import { WEEKDAY_LONG, addDays, daysBetween, fmtDay, fmtDayLong, weekday, weekdayOnOrAfter } from '../lib/dates';
 
 export function TodayPage({ go, pendingPeople = 0 }: { go: (tab: string) => void; pendingPeople?: number }) {
   const { data, settings, today, fmt } = useReady();
@@ -12,7 +12,9 @@ export function TodayPage({ go, pendingPeople = 0 }: { go: (tab: string) => void
 
   const from = unpaidFrom(settings, data.payments);
   const upToToday = today >= from ? draftBill(from, today, data, settings) : null;
-  const friday = fridayOnOrAfter(today);
+  const payday = paydayOf(settings);
+  const paydayName = WEEKDAY_LONG[payday];
+  const friday = weekdayOnOrAfter(today, payday); // next payday
   const toFriday = sumLines(buildLines(from, friday, data, settings)) + (upToToday?.adjustment ?? 0);
   const daysToFriday = daysBetween(today, friday);
 
@@ -78,7 +80,7 @@ export function TodayPage({ go, pendingPeople = 0 }: { go: (tab: string) => void
         />
         <Stat
           accent
-          label={daysToFriday === 0 ? 'Due today · Friday' : `Due Friday ${fmtDay(friday)}`}
+          label={daysToFriday === 0 ? `Due today · ${paydayName}` : `Due ${paydayName} ${fmtDay(friday)}`}
           value={fmt(friday >= from ? toFriday : 0)}
           sub={daysToFriday === 0 ? 'Payday' : `in ${daysToFriday} day${daysToFriday === 1 ? '' : 's'}, if meals stay as usual`}
         />

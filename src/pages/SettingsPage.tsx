@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { AdminPanel } from '../components/AdminPanel';
+import { PaydayPicker } from '../components/PaydayPicker';
 import { RemindersPanel } from '../components/RemindersPanel';
 import { TemplateEditor } from '../components/TemplateEditor';
 import { Button, Card, Field, Notice, PageTitle, Segmented, inputCls } from '../components/ui';
 import { useReady } from '../data/AppContext';
 import { PLAN_LABEL } from '../data/access';
 import { isFirebaseConfigured } from '../firebase';
-import { templateFor, withTemplate } from '../lib/billing';
-import { fmtDayFull } from '../lib/dates';
+import { paydayOf, templateFor, withTemplate } from '../lib/billing';
+import { WEEKDAY_LONG, fmtDayFull } from '../lib/dates';
 import { downloadBlob } from '../lib/pdf';
 import type { AppData, Settings, ThemePref } from '../lib/types';
 
@@ -114,6 +115,13 @@ function ProfileSection() {
           <BlurInput value={settings.currency} maxLength={4} onCommit={(currency) => save({ currency: currency || '₹' })} />
         </Field>
         <UpiField value={settings.kitchenUpi ?? ''} onCommit={(kitchenUpi) => save({ kitchenUpi })} />
+        <div className="sm:col-span-2">
+          <PaydayPicker
+            value={paydayOf(settings)}
+            onChange={(payday) => save({ payday })}
+            hint={`You settle the bill every ${WEEKDAY_LONG[paydayOf(settings)]}. Bills already paid stay as they are.`}
+          />
+        </div>
       </div>
     </Card>
   );
@@ -132,7 +140,7 @@ function UsualMealsSection() {
   return (
     <Card className="p-5 md:p-6">
       <SectionHead title="Usual meals" sub="Billed every day unless you cancel. Tap to switch Skip, Plain or Egg." />
-      <TemplateEditor value={draft} onChange={setDraft} />
+      <TemplateEditor value={draft} onChange={setDraft} payday={paydayOf(settings)} />
       {upcoming.map((t) => (
         <div key={t.effectiveFrom} className="mt-3">
           <Notice>Different usual meals start on {fmtDayFull(t.effectiveFrom)}.</Notice>

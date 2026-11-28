@@ -52,6 +52,8 @@ export interface Settings {
   /** Kitchen's UPI ID (VPA), for "Pay with UPI". Optional. */
   kitchenUpi?: string;
   startDate: string; // first billable day
+  /** Weekday you pay on: 0 = Sunday … 6 = Saturday. Friday (5) if unset. */
+  payday?: number;
   currency: string;
   templates: TemplateVersion[];
   reminderEnabled: boolean;

@@ -5,8 +5,8 @@ import { UpiPay } from '../components/UpiPay';
 import { Button, Card, Field, Label, Modal, Notice, PageTitle, Stat, cx, inputCls } from '../components/ui';
 import { useReady } from '../data/AppContext';
 import { newId } from '../data/store';
-import { draftBill, nextBillNo, periodPresets, sortPayments, summarize, unpaidFrom, type BillDraft } from '../lib/billing';
-import { daysBetween, fmtDay, fmtDayFull, fmtRange } from '../lib/dates';
+import { draftBill, nextBillNo, paydayOf, periodPresets, sortPayments, summarize, unpaidFrom, type BillDraft } from '../lib/billing';
+import { WEEKDAY_LONG, daysBetween, fmtDay, fmtDayFull, fmtRange } from '../lib/dates';
 import { billFileName, makeBillPdf, warmUpPdf, type PdfBill } from '../lib/pdf';
 import { CHOICE_LABEL, MEAL_LABEL, type Payment, type Proof, type Settings } from '../lib/types';
 
@@ -32,8 +32,9 @@ async function job(bill: PdfBill, settings: Settings, fmt: (n: number) => string
 export function BillsPage({ go }: { go?: (tab: string) => void }) {
   const { data, settings, store, today, fmt } = useReady();
   const from = unpaidFrom(settings, data.payments);
-  const presets = useMemo(() => periodPresets(from, today), [from, today]);
-  const [presetId, setPresetId] = useState<string>('friday');
+  const payday = paydayOf(settings);
+  const presets = useMemo(() => periodPresets(from, today, payday), [from, today, payday]);
+  const [presetId, setPresetId] = useState<string>('payday');
   const [customTo, setCustomTo] = useState('');
   const [paidOn, setPaidOn] = useState(today);
   const [note, setNote] = useState('');
@@ -85,7 +86,7 @@ export function BillsPage({ go }: { go?: (tab: string) => void }) {
       setConfirming(false);
       setNote('');
       setProofs([]);
-      setPresetId('friday');
+      setPresetId('payday');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -93,7 +94,7 @@ export function BillsPage({ go }: { go?: (tab: string) => void }) {
 
   return (
     <div>
-      <PageTitle kicker="Bills · Settle up on Friday" title="Bills" accent={`${payments.length} paid`} />
+      <PageTitle kicker={`Bills · Settle up on ${WEEKDAY_LONG[payday]}`} title="Bills" accent={`${payments.length} paid`} />
 
       <div className="grid grid-cols-2 border-t border-l border-line md:grid-cols-3">
         <Stat

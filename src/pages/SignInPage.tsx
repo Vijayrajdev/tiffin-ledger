@@ -6,7 +6,7 @@ import { isFirebaseConfigured } from '../firebase';
 const STEPS = [
   { n: '01', glyph: '✦', title: 'Usual meals, counted', body: 'Set your usual breakfast, lunch and dinner once. Cancel only what you skip.' },
   { n: '02', glyph: '▦', title: 'Every day on a calendar', body: 'See plain, egg, skipped and cancelled days at a glance.' },
-  { n: '03', glyph: '⇢', title: 'Settled on Friday', body: 'One week, two, or a month. One tap makes a PDF for the kitchen.' },
+  { n: '03', glyph: '⇢', title: 'Settled on payday', body: 'Friday or any day you choose. One week, two, or a month; one tap makes the PDF.' },
 ];
 
 export function SignInPage() {

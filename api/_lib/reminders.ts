@@ -13,6 +13,7 @@ interface UserSettings {
   timezone?: string;
   startDate?: string;
   currency?: string;
+  payday?: number;
   templates?: { effectiveFrom: string; template: DayMeals[] }[];
 }
 
@@ -45,6 +46,8 @@ export function localNow(timeZone: string, now = new Date()) {
   };
 }
 
+const paydayOf = (s: UserSettings) => (typeof s.payday === 'number' && s.payday >= 0 && s.payday <= 6 ? s.payday : 5);
+
 /** Today's meals and prices for one person, as the reminder wording needs them. */
 async function dayInfo(uid: string, s: UserSettings, date: string, weekday: number, needPrices: boolean): Promise<DayInfo> {
   const db = getFirestore(adminApp());
@@ -62,7 +65,7 @@ async function dayInfo(uid: string, s: UserSettings, date: string, weekday: numb
       .sort((a, b) => (a.effectiveFrom === b.effectiveFrom ? (b.createdAt ?? 0) - (a.createdAt ?? 0) : a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0];
     if (v) price = Object.fromEntries(MEAL_KINDS.map((k) => [k, meals[k] === 'none' ? 0 : v.prices[k]?.[meals[k] as 'plain' | 'egg'] ?? 0]));
   }
-  return { cancelled: !!day?.cancelled, meals, price, currency: s.currency || '₹', weekday };
+  return { cancelled: !!day?.cancelled, meals, price, currency: s.currency || '₹', weekday, payday: paydayOf(s) };
 }
 
 export interface SendResult {
@@ -94,7 +97,7 @@ export async function sendToUser(uid: string, title: string, body: string, appUr
   return { devices: tokens.length, sent: res.successCount, errors };
 }
 
-/** Send every reminder that's due right now (breakfast, lunch, dinner, end of day, Friday payday). */
+/** Send every reminder that's due right now (breakfast, lunch, dinner, end of day, payday). */
 export async function runDueReminders(appUrl: string, now = new Date()) {
   const db = getFirestore(adminApp());
   const users = await db.collection('users').where('reminderEnabled', '==', true).get();
@@ -105,7 +108,7 @@ export async function runDueReminders(appUrl: string, now = new Date()) {
       const local = localNow(s.timezone || 'Asia/Kolkata', now);
       if (s.startDate && local.date < s.startDate) return;
       const prefs = prefsOf(s);
-      const due = dueKinds(prefs, local, s.reminderLog);
+      const due = dueKinds(prefs, local, s.reminderLog, paydayOf(s));
       if (!due.length) return;
       // Only people an admin has approved (and not revoked) get reminders.
       const access = (await db.doc(`access/${doc.id}`).get()).data() as { status?: string } | undefined;

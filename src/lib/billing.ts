@@ -1,4 +1,4 @@
-import { addDays, eachDay, endOfMonth, fridayOnOrAfter, maxISO, weekday } from './dates';
+import { WEEKDAY_LONG, addDays, eachDay, endOfMonth, maxISO, weekday, weekdayOnOrAfter } from './dates';
 import {
   MEALS,
   type AppData,
@@ -188,6 +188,12 @@ export function draftBill(from: string, to: string, data: AppData, settings: Set
   return { from, to, lines, mealsTotal, adjustment, drifts, total: round2(mealsTotal + adjustment) };
 }
 
+/** Your payday weekday (0 = Sunday … 6 = Saturday). Friday unless you chose another day. */
+export function paydayOf(settings: Pick<Settings, 'payday'> | null | undefined): number {
+  const d = settings?.payday;
+  return typeof d === 'number' && d >= 0 && d <= 6 ? d : 5;
+}
+
 export interface PeriodPreset {
   id: string;
   label: string;
@@ -198,17 +204,18 @@ export interface PeriodPreset {
  * Suggested end dates for the next payment. The start is always the first unpaid day,
  * so there are never gaps; you only choose how far ahead the payment reaches.
  */
-export function periodPresets(from: string, today: string): PeriodPreset[] {
+export function periodPresets(from: string, today: string, payday = 5): PeriodPreset[] {
   const base = maxISO(from, today);
-  const thisFriday = fridayOnOrAfter(base);
-  const nextFriday = addDays(thisFriday, 7);
+  const thisPayday = weekdayOnOrAfter(base, payday);
+  const nextPayday = addDays(thisPayday, 7);
   const monthEnd = endOfMonth(base);
+  const name = WEEKDAY_LONG[payday];
   const presets: PeriodPreset[] = [
-    { id: 'friday', label: 'To this Friday', to: thisFriday },
-    { id: 'two-weeks', label: 'To next Friday', to: nextFriday },
+    { id: 'payday', label: `To this ${name}`, to: thisPayday },
+    { id: 'two-weeks', label: `To next ${name}`, to: nextPayday },
     { id: 'month', label: 'To month end', to: monthEnd },
   ];
-  if (today >= from && today !== thisFriday) presets.unshift({ id: 'today', label: 'To today', to: today });
+  if (today >= from && today !== thisPayday) presets.unshift({ id: 'today', label: 'To today', to: today });
   return presets;
 }
 

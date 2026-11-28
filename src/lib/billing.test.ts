@@ -6,6 +6,7 @@ import {
   defaultTemplate,
   draftBill,
   mealsForDate,
+  paydayOf,
   periodPresets,
   priceVersionFor,
   summarize,
@@ -148,13 +149,27 @@ describe('payments', () => {
     expect(draftBill('2026-11-28', '2026-12-04', { ...after, payments: [settled] }, settings).adjustment).toBe(0);
   });
 
-  it('suggests Friday, next Friday and month-end periods', () => {
+  it('suggests this payday, next payday and month-end periods', () => {
     const presets = periodPresets('2026-11-21', '2026-11-25');
     expect(presets.map((p) => [p.id, p.to])).toEqual([
       ['today', '2026-11-25'],
-      ['friday', '2026-11-27'],
+      ['payday', '2026-11-27'],
       ['two-weeks', '2026-12-04'],
       ['month', '2026-11-30'],
     ]);
+    expect(presets[1].label).toBe('To this Friday');
+  });
+
+  it('follows a payday you choose', () => {
+    // 2026-11-25 is a Wednesday; payday Monday → 30 Nov, then 7 Dec.
+    const presets = periodPresets('2026-11-21', '2026-11-25', 1);
+    expect(presets.map((p) => [p.label, p.to])).toEqual([
+      ['To today', '2026-11-25'],
+      ['To this Monday', '2026-11-30'],
+      ['To next Monday', '2026-12-07'],
+      ['To month end', '2026-11-30'],
+    ]);
+    expect(paydayOf({})).toBe(5);
+    expect(paydayOf({ payday: 0 })).toBe(0);
   });
 });

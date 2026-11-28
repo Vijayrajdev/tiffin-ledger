@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { DayEditor } from '../components/DayEditor';
 import { Modal, PageTitle, cx } from '../components/ui';
 import { useReady } from '../data/AppContext';
-import { buildLines, isChangedFromUsual, lineFor, paymentCovering, sumLines, summarize } from '../lib/billing';
+import { buildLines, isChangedFromUsual, lineFor, paydayOf, paymentCovering, sumLines, summarize } from '../lib/billing';
 import { addMonths, endOfMonth, fmtDayWithWeekday, fmtMonth, monthGrid, startOfMonth } from '../lib/dates';
 import { CHOICE_LABEL, MEALS, MEAL_LABEL, type MealChoice } from '../lib/types';
 
@@ -55,8 +55,8 @@ export function CalendarPage() {
 
       <div className="animate-fade-up border-t border-l border-line">
         <div className="grid grid-cols-7">
-          {WEEK_HEAD.map((d) => (
-            <div key={d} className={cx('label min-w-0 overflow-hidden border-r border-b border-line px-0.5 py-2 text-center tracking-[0.12em] text-muted sm:tracking-[0.22em]', d === 'Fri' && 'text-coral-deep')}>
+          {WEEK_HEAD.map((d, i) => (
+            <div key={d} className={cx('label min-w-0 overflow-hidden border-r border-b border-line px-0.5 py-2 text-center tracking-[0.12em] text-muted sm:tracking-[0.22em]', i === (paydayOf(settings) + 6) % 7 && 'text-coral-deep')}>
               {d}
             </div>
           ))}

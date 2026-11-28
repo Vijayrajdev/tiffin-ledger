@@ -1,6 +1,6 @@
 import type { jsPDF as JsPDF } from 'jspdf';
 import type { CellHookData, RowInput } from 'jspdf-autotable';
-import { summarize, type SummaryRow } from './billing';
+import { paydayOf, summarize, type SummaryRow } from './billing';
 import { WEEKDAY_LONG, WEEKDAY_SHORT, fmtDay, fmtDayFull, parseISO, weekday } from './dates';
 import { money } from './money';
 import { CHOICE_LABEL, MEALS, MEAL_LABEL, type BillLine, type MealKey, type Proof, type Settings } from './types';
@@ -514,7 +514,7 @@ export async function makeBillPdf(bill: PdfBill, settings: Settings): Promise<Bl
       if (l.note) out.push([{ kind: 'note', content: `“${l.note}”`, colSpan: 5 }]);
       weekTotal += l.total;
       const last = i === lines.length - 1;
-      if (multiWeek && (weekday(l.date) === 5 || last)) {
+      if (multiWeek && (weekday(l.date) === paydayOf(settings) || last)) {
         out.push([
           { kind: 'week', content: `Week to ${WEEKDAY_SHORT[weekday(l.date)]} ${fmtDay(l.date)}`, colSpan: 4 },
           { kind: 'week', content: m(Math.round(weekTotal * 100) / 100), styles: { halign: 'right' } },
