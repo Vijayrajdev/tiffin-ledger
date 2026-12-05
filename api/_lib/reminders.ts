@@ -98,10 +98,11 @@ export async function sendToUser(uid: string, title: string, body: string, appUr
 }
 
 /** Send every reminder that's due right now (breakfast, lunch, dinner, end of day, payday). */
-export async function runDueReminders(appUrl: string, now = new Date()) {
+export async function runDueReminders(appUrl: string, now = new Date(), debug = false) {
   const db = getFirestore(adminApp());
   const users = await db.collection('users').where('reminderEnabled', '==', true).get();
   const results: { uid: string; kind: ReminderKind; sent: number; devices: number; errors?: string[] }[] = [];
+  const diagnostics: Record<string, unknown>[] = [];
   await Promise.all(
     users.docs.map(async (doc) => {
       const s = doc.data() as UserSettings;
@@ -109,6 +110,18 @@ export async function runDueReminders(appUrl: string, now = new Date()) {
       if (s.startDate && local.date < s.startDate) return;
       const prefs = prefsOf(s);
       const due = dueKinds(prefs, local, s.reminderLog, paydayOf(s));
+      if (debug) {
+        const devices = (await db.collection(`users/${doc.id}/tokens`).get()).size;
+        diagnostics.push({
+          uid: doc.id.slice(0, 6),
+          localTime: `${local.date} ${String(Math.floor(local.minutes / 60)).padStart(2, '0')}:${String(local.minutes % 60).padStart(2, '0')}`,
+          timezone: s.timezone,
+          devices,
+          on: Object.fromEntries(['breakfast', 'lunch', 'dinner', 'daily', 'payday'].map((k) => [k, prefs[k as ReminderKind].on ? prefs[k as ReminderKind].time : 'off'])),
+          sentToday: Object.entries(s.reminderLog ?? {}).filter(([, d]) => d === local.date).map(([k]) => k),
+          dueNow: due,
+        });
+      }
       if (!due.length) return;
       // Only people an admin has approved (and not revoked) get reminders.
       const access = (await db.doc(`access/${doc.id}`).get()).data() as { status?: string } | undefined;
@@ -132,5 +145,5 @@ export async function runDueReminders(appUrl: string, now = new Date()) {
       }
     }),
   );
-  return { checked: users.size, sent: results };
+  return { checked: users.size, sent: results, ...(debug ? { diagnostics } : {}) };
 }

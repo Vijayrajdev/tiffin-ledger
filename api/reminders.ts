@@ -12,7 +12,8 @@ async function handle(request: Request): Promise<Response> {
   if (!secret || given !== secret) return json({ error: 'unauthorized' }, 401);
   try {
     const appUrl = process.env.APP_URL || new URL(request.url).origin;
-    return json(await runDueReminders(appUrl));
+    const debug = new URL(request.url).searchParams.get('debug') === '1';
+    return json(await runDueReminders(appUrl, new Date(), debug));
   } catch (e) {
     console.error(e);
     return json({ error: (e as Error).message }, 500);

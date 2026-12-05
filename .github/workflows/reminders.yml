@@ -21,7 +21,7 @@ jobs:
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET is not set; skipping."; exit 0; fi
           code=$(curl -sS --retry 2 --max-time 60 -o response.json -w '%{http_code}' -X POST \
-            -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/reminders" || echo 000)
+            -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/reminders?debug=1" || echo 000)
           echo "HTTP $code"; cat response.json 2>/dev/null; echo
           # 401/500 usually mean Vercel isn't configured yet; don't fail (and email) every 10 minutes.
           if [ "$code" = "000" ]; then exit 1; fi
